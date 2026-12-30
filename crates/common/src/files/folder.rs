@@ -263,7 +263,17 @@ const KEY: &str = r"Software\RustApps\Files";
 const RECENT: &str = "Recent";
 const KEPT: usize = 6;
 
+/// The program asked for, when it is not this one: each remembers its own folder.
+static FOR: std::sync::OnceLock<String> = std::sync::OnceLock::new();
+
+pub fn act_for(program: &str) {
+    let _ = FOR.set(program.to_lowercase());
+}
+
 fn program() -> String {
+    if let Some(p) = FOR.get() {
+        return p.clone();
+    }
     std::env::current_exe().ok().and_then(|p| p.file_stem().map(|s| s.to_string_lossy().to_lowercase())).unwrap_or_default()
 }
 /// The folder this program was last in.

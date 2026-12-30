@@ -97,6 +97,20 @@ dependencies = [
 ]
 
 [[package]]
+name = "alege"
+version = "2.1.0"
+dependencies = [
+ "arke-ui",
+ "comun",
+ "embed-resource",
+ "gpui-pre",
+ "gpui-pre-platform",
+ "raw-window-handle",
+ "smooth-platform",
+ "windows 0.62.2",
+]
+
+[[package]]
 name = "aligned"
 version = "0.4.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1984,6 +1998,14 @@ name = "fearless_simd"
 version = "1.4.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "f01f72121f35ff82c86494a151be666e9f76c6614e4b30a98db901247630d908"
+
+[[package]]
+name = "fereastra"
+version = "2.1.0"
+dependencies = [
+ "windows 0.62.2",
+ "windows-core 0.62.2",
+]
 
 [[package]]
 name = "filetime"

@@ -461,7 +461,27 @@ impl Settings {
             })))
         });
         let language = Card::new().mt(theme::s_12()).child(row(glyph(Icon::Globe), t("Limba programelor"), t("Programele deschise se schimbă după ce le pornești din nou"), languages));
-        vec![colours.into_any_element(), effects.into_any_element(), more.into_any_element(), language.into_any_element()]
+        let files = more::dialogs_here().then(|| {
+            let e = cx.entity();
+            let on = more::dialogs_are_ours();
+            Card::new().title(t("Fișiere")).child(row(
+                glyph(Icon::Window),
+                t("Fereastra noastră în toate programele"),
+                t("Când un program deschide sau salvează un fișier. Cele deschise o văd după ce le pornești din nou"),
+                Switch::new("dialogs", on).label(t("Fereastra noastră în toate programele")).key_stop().on_toggle(move |on, _, cx| {
+                    e.update(cx, |this, cx| {
+                        if !more::set_dialogs(on) {
+                            this.say(t("Windows nu m-a lăsat să schimb asta."), cx);
+                        }
+                        cx.notify();
+                    });
+                }),
+            ))
+        });
+        let mut all = vec![colours.into_any_element(), effects.into_any_element(), more.into_any_element()];
+        all.extend(files.map(IntoElement::into_any_element));
+        all.push(language.into_any_element());
+        all
     }
 
     fn change_hands(&mut self, set: impl FnOnce(&mut more::Hands), cx: &mut Context<Self>) {

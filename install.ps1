@@ -8,6 +8,7 @@ $start = "$env:APPDATA\Microsoft\Windows\Start Menu\Programs"
 $all = [ordered]@{
     setari = 'SetarileMele'; poze = 'PozeleMele'; notite = 'NotiteleMele'; filme = 'FilmeleMele'; pdfuri = 'PdfurileMele'; capturi = 'CapturileMele'
     ceas = 'CeasulMeu'; reportofon = 'Reportofon'; forja = 'Forja'; vizor = 'Vizor'; zile = 'Zile'; biletele = 'Bilet'; birou = 'Birou'
+    arhive = 'Arhive'; documente = 'Documente'; fonturi = 'Fonturi'; copii = 'Copii'
 }
 
 # Romanian stays for those who had the programs before there was a choice; later it is in Settings.
@@ -21,6 +22,8 @@ $ro = (Get-ItemProperty $lang -ErrorAction SilentlyContinue).Limba -eq 1 -or ($n
 Get-CimInstance Win32_Process -Filter "Name='capturi.exe'" | Where-Object { $_.CommandLine -like '*--paza*' } | ForEach-Object { Stop-Process -Id $_.ProcessId -Force }
 # So does the one that waits for a right click on the desktop.
 if (Test-Path "$prog\Birou\birou.exe") { Start-Process "$prog\Birou\birou.exe" '--opreste' -Wait }
+# And the one that makes the backups.
+Get-CimInstance Win32_Process -Filter "Name='copii.exe'" | Where-Object { $_.CommandLine -like '*--paza*' } | ForEach-Object { Stop-Process -Id $_.ProcessId -Force }
 Start-Sleep -Milliseconds 500
 foreach ($p in $all.Keys) {
     if (-not (Test-Path "$From\$p.exe")) { "$p : missing, skipped"; continue }
@@ -28,6 +31,18 @@ foreach ($p in $all.Keys) {
     $to = "$prog\$($all[$p])\$p.exe"
     $same = (Test-Path $to) -and ((Get-FileHash $to).Hash -eq (Get-FileHash "$From\$p.exe").Hash)
     "$p : $(if ($r.ExitCode -eq 0 -and $same) { 'done' } else { 'FAILED' })"
+}
+
+# Our window for opening and saving files in other programs: only copied, it is turned on in Settings, under Look.
+# Programs that are open may be using it, so the old files are set aside.
+New-Item -ItemType Directory -Force "$prog\Alege" | Out-Null
+Get-ChildItem "$prog\Alege\*.old" | Remove-Item -Force -ErrorAction SilentlyContinue
+foreach ($f in 'alege.exe', 'fereastra.dll') {
+    if (-not (Test-Path "$From\$f")) { "$f : missing, skipped"; continue }
+    $to = "$prog\Alege\$f"
+    if ((Test-Path $to) -and (Get-FileHash $to).Hash -eq (Get-FileHash "$From\$f").Hash) { "$f : done"; continue }
+    if (Test-Path $to) { Move-Item $to "$to.$(Get-Random).old" }
+    Copy-Item "$From\$f" $to; "$f : done"
 }
 $setari = "$prog\SetarileMele\setari.exe"; $capturi = "$prog\CapturileMele\capturi.exe"; $notite = "$prog\NotiteleMele\notite.exe"; $forja = "$prog\Forja\forja.exe"; $biletele = "$prog\Bilet\biletele.exe"
 
@@ -45,6 +60,9 @@ Set-ItemProperty $run Sticky "`"$biletele`" --pornire"
 # The menu on the desktop.
 Set-ItemProperty $run Desktop "`"$prog\Birou\birou.exe`" --paza"
 Start-Process "$prog\Birou\birou.exe" '--paza'
+
+# Backup watches the clock only for those who chose days in it.
+if ((Get-ItemProperty $run -ErrorAction SilentlyContinue).Backup) { Start-Process "$prog\Copii\copii.exe" '--paza' }
 
 # The calculator: in Start and on its key.
 $l = (New-Object -ComObject WScript.Shell).CreateShortcut("$start\Calculator.lnk")
@@ -65,4 +83,4 @@ foreach ($k in 'Directory\shell\Forja', 'Directory\Background\shell\Forja') {
     Set-ItemProperty "HKCU:\Software\Classes\$k" Icon "$forja,0"
     Set-Item "HKCU:\Software\Classes\$k\command" "`"$forja`" `"%V`""
 }
-"In Start: Settings, Photos, Notes, Player, PDF, Capture, Clock, Recorder, Terminal, Camera, Calendar, Sticky, Desktop"
+"In Start: Settings, Photos, Notes, Player, PDF, Capture, Clock, Recorder, Terminal, Camera, Calendar, Sticky, Desktop, Archive, Documents, Fonts, Backup"

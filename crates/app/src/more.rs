@@ -3,7 +3,7 @@
 
 use std::path::Path;
 
-use smooth_platform::util::{reg_bytes, reg_keys, reg_set_text, reg_set_u32, reg_text, reg_u32};
+use smooth_platform::util::{reg_bytes, reg_delete_tree, reg_keys, reg_set_text, reg_set_u32, reg_text, reg_u32};
 use smooth_platform::{apps, image, util, wallpaper};
 use comun::{f, t};
 use windows::Storage::Streams::{DataWriter, InMemoryRandomAccessStream};
@@ -310,6 +310,46 @@ pub fn set_lock(on: bool) -> bool {
     let done = lock_picture(Path::new(&file)).is_ok();
     let _ = reg_set_u32(HKEY_CURRENT_USER, ROTATING, "RotatingLockScreenEnabled", reg_u32(HKEY_CURRENT_USER, OURS, "LockRotated").unwrap_or(1));
     reg_set_u32(HKEY_CURRENT_USER, OURS, "LockPicture", 0).is_ok() && done
+}
+
+// Our window for opening and saving files, in other programs too (`crates/dialogs`).
+
+/// Windows' own two classes, asked for from this account first.
+const DIALOGS: [&str; 2] = ["{DC1C5A9C-E88A-4DDE-A5A1-60F82A20AEF7}", "{C0B4E2F3-BA21-4773-8DBA-335EC946EB8B}"];
+
+fn dialog_key(class: &str) -> String {
+    format!(r"Software\Classes\CLSID\{class}")
+}
+
+/// The library, if it is installed with the window it shows.
+fn dialogs() -> Option<std::path::PathBuf> {
+    let dir = Path::new(&std::env::var_os("LOCALAPPDATA")?).join(r"Programs\Alege");
+    (dir.join("fereastra.dll").is_file() && dir.join("alege.exe").is_file()).then(|| dir.join("fereastra.dll"))
+}
+
+pub fn dialogs_here() -> bool {
+    dialogs().is_some()
+}
+
+pub fn dialogs_are_ours() -> bool {
+    DIALOGS.iter().any(|c| reg_text(HKEY_CURRENT_USER, &format!(r"{}\InprocServer32", dialog_key(c)), "").is_some())
+}
+
+/// Off takes the entries out whole: Windows finds its own again. Programs that are open keep what
+/// they had until they start again.
+pub fn set_dialogs(on: bool) -> bool {
+    let done = on
+        && dialogs().is_some_and(|dll| {
+            DIALOGS.iter().all(|c| {
+                let key = format!(r"{}\InprocServer32", dialog_key(c));
+                reg_set_text(HKEY_CURRENT_USER, &key, "ThreadingModel", "Apartment").is_ok() && reg_set_text(HKEY_CURRENT_USER, &key, "", &dll.to_string_lossy()).is_ok()
+            })
+        });
+    if !done {
+        // Never one without the other.
+        DIALOGS.iter().for_each(|c| reg_delete_tree(HKEY_CURRENT_USER, &dialog_key(c)));
+    }
+    done == on
 }
 
 // When the screen and the computer go to sleep.

@@ -10,7 +10,7 @@
 mod folder;
 mod view;
 
-pub use folder::{Disk, can_be_named, date, ending, letters, plain, size as size_words};
+pub use folder::{Disk, act_for, can_be_named, date, ending, last, letters, plain, size as size_words};
 pub use view::Picks;
 
 use std::cell::RefCell;
@@ -51,6 +51,12 @@ pub struct Ask {
     pub dir: Option<PathBuf>,
     /// The name to start from, when saving.
     pub name: String,
+    /// Only the kinds named: `Toate fișierele` is not added.
+    pub only: bool,
+    /// The kind that is on at first.
+    pub kind: usize,
+    /// Told which kind is on, for who wants to know.
+    pub chosen: Option<Arc<std::sync::atomic::AtomicUsize>>,
 }
 
 /// The small picture of a file or a folder, as in Arke.
@@ -80,13 +86,56 @@ pub fn save(ask: Ask, window: &mut Window, cx: &mut App) -> Task<Option<PathBuf>
     cx.spawn(async move |_| asked.await.and_then(|p| p.into_iter().next()))
 }
 
-fn show(ask: Ask, saving: bool, window: &mut Window, cx: &mut App) -> Task<Option<Vec<PathBuf>>> {
+/// The same window with no other of ours behind it, over `middle`: for a program that asks on
+/// behalf of another one. `opened` is given the window, or `None` if it could not be made.
+pub fn alone(ask: Ask, saving: bool, middle: Option<gpui::Point<gpui::Pixels>>, opened: impl FnOnce(Option<&Window>, &mut App), cx: &mut App) -> Task<Option<Vec<PathBuf>>> {
     let (answer, asked) = flume::bounded(1);
-    let title = match (&ask.title, saving) {
+    let title = heading(&ask, saving);
+    view::keys(cx);
+    let display = middle.and_then(|m| cx.displays().into_iter().find(|d| d.bounds().contains(&m))).or_else(|| cx.primary_display());
+    let wanted = size(px(920.), px(600.));
+    let wanted = display.as_ref().map_or(wanted, |d| size(wanted.width.min(d.bounds().size.width - px(40.)), wanted.height.min(d.bounds().size.height - px(80.))));
+    let mut options = crate::options(&title, "", wanted, size(px(560.), px(380.)), cx);
+    if let Some(d) = &display {
+        let at = Bounds::centered_at(middle.unwrap_or_else(|| d.bounds().center()), wanted);
+        // Whole on the screen, also when what asks sits in a corner.
+        let (of, room) = (d.bounds(), px(8.));
+        let x = at.origin.x.clamp(of.origin.x + room, (of.right() - wanted.width - room).max(of.origin.x + room));
+        let y = at.origin.y.clamp(of.origin.y + room, (of.bottom() - wanted.height - room - px(48.)).max(of.origin.y + room));
+        options.window_bounds = Some(WindowBounds::Windowed(Bounds::new(gpui::point(x, y), wanted)));
+        options.display_id = Some(d.id());
+    }
+    options.is_minimizable = false;
+    options.app_id = None;
+    let window = cx.open_window(options, |window, cx| {
+        crate::apply_look(window);
+        cx.new(|cx| view::Files::new(ask, title, saving, answer, window, cx))
+    });
+    match window {
+        Ok(w) => {
+            let _ = w.update(cx, |_, window, cx| opened(Some(window), cx));
+            #[cfg(feature = "proba")]
+            crate::proba::follow(w.into(), cx);
+        }
+        Err(e) => {
+            log::warn!("files: {e:#}");
+            opened(None, cx);
+        }
+    }
+    cx.spawn(async move |_| asked.recv_async().await.ok())
+}
+
+fn heading(ask: &Ask, saving: bool) -> SharedString {
+    match (&ask.title, saving) {
         (t, _) if !t.is_empty() => t.clone(),
         (_, true) => t("Salvează").into(),
         _ => t("Deschide").into(),
-    };
+    }
+}
+
+fn show(ask: Ask, saving: bool, window: &mut Window, cx: &mut App) -> Task<Option<Vec<PathBuf>>> {
+    let (answer, asked) = flume::bounded(1);
+    let title = heading(&ask, saving);
     view::keys(cx);
     // Over the middle of the window that asks, on the same screen.
     let of = window.bounds();

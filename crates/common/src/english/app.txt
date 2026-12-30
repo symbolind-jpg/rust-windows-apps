@@ -1587,3 +1587,12 @@ The same on the lock screen
 
 Aceeași poză când pornești și când blochezi calculatorul
 The same picture when you start and when you lock the computer
+
+Fereastra noastră în toate programele
+Our window in every program
+
+Când un program deschide sau salvează un fișier. Cele deschise o văd după ce le pornești din nou
+When a program opens or saves a file. Programs already open show it after you start them again
+
+Fișiere
+Files

@@ -217,7 +217,7 @@ impl Files {
             picks: Picks::default(),
             seek: None,
             order: Order { by: By::Name, down: false },
-            kind: 0,
+            kind: ask.kind,
             hidden: false,
             grid: pictures && !saving,
             coming: None,
@@ -541,6 +541,15 @@ impl Files {
         if text.is_empty() {
             return self.say(t("Scrie un nume pentru fișier."), cx);
         }
+        // `a.jpg` written while the kind is PNG: it is JPEG that is wanted.
+        if !folder::fits(&text, self.endings())
+            && let Some(i) = self.ask.kinds.iter().position(|k| !k.1.is_empty() && folder::fits(&text, k.1))
+        {
+            self.kind = i;
+            if let Some(c) = &self.ask.chosen {
+                c.store(i, Ordering::Relaxed);
+            }
+        }
         let endings = self.endings();
         let (plain, target) = match folder::typed(&text, &self.dir) {
             Some(p) => {
@@ -818,7 +827,7 @@ impl Files {
     fn open_kinds(&mut self, at: Point<Pixels>, cx: &mut Context<Self>) {
         let n = self.ask.kinds.len();
         let mut all: Vec<menu::Item<Self>> = (0..n).map(|i| menu::Item::new(self.kind_name(i), move |this: &mut Self, _, cx| this.set_kind(i, cx)).on(self.kind == i)).collect();
-        if !self.saving {
+        if !self.saving && !self.ask.only {
             all.push(menu::Item::new(t("Toate fișierele"), move |this: &mut Self, _, cx| this.set_kind(n, cx)).on(self.kind == n));
         }
         self.menu = Some(Menu::new(at, all));
@@ -837,6 +846,9 @@ impl Files {
     fn set_kind(&mut self, i: usize, cx: &mut Context<Self>) {
         let was = self.endings();
         self.kind = i;
+        if let Some(c) = &self.ask.chosen {
+            c.store(i, Ordering::Relaxed);
+        }
         if self.saving {
             let now = self.endings();
             let name = self.name.read(cx).text().to_owned();
