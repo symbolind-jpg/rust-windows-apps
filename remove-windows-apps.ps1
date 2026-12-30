@@ -10,7 +10,7 @@ foreach ($n in $names | Where-Object { $_ -notin $Keep }) {
     if (Get-ChildItem $old -Recurse -File -ErrorAction SilentlyContinue | Select-Object -First 1) {
         New-Item "$to\$n" -ItemType Directory -Force | Out-Null
         robocopy $old "$to\$n" /E /XJ /R:1 /W:1 /NFL /NDL /NJH /NJS | Out-Null
-        if ($LASTEXITCODE -ge 8) { "$n : could not copy what was in it, so it stays"; continue }
+        if ($LASTEXITCODE -ge 8) { "$n : could not copy what was in it, so it stays (close it and run this again)"; continue }
     }
     try { $p | Remove-AppxPackage -ErrorAction Stop; "$n : removed" } catch { "$n : Windows refused ($($_.Exception.Message.Split([char]10)[0]))" }
 }

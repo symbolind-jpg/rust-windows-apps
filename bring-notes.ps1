@@ -71,23 +71,47 @@ if (Test-Path "$StickyNotes\plum.sqlite") {
     "Sticky notes brought: $brought of $($rows.Count)"
 } else { 'Sticky notes: none' }
 
-# Notepad keeps each unsaved tab in a file: a short header, the length, the text, a checksum.
-$found = 0
+# Notepad keeps each tab in a file: a short header (with the path, for a tab opened from a file), the
+# length, the text, a checksum. Brought here: tabs never saved, and tabs whose file is gone.
+function Read-Shared([string]$path) {
+    # Notepad may be open and still writing them.
+    $f = New-Object IO.FileStream $path, 'Open', 'Read', 'ReadWrite, Delete'
+    try { $m = New-Object IO.MemoryStream; $f.CopyTo($m); , $m.ToArray() } finally { $f.Dispose() }
+}
+function Read-Number([byte[]]$b, [int]$at) {
+    $n = [long]0; $shift = 0
+    while ($at -lt $b.Length -and $shift -lt 35) { $x = $b[$at]; $at++; $n = $n -bor ([long]($x -band 127) -shl $shift); $shift += 7; if ($x -lt 128) { return $n, $at } }
+    return [long]-1, $at
+}
+$brought = 0; $there = 0; $unread = 0
 if (Test-Path $Notepad) {
     foreach ($f in Get-ChildItem $Notepad -Filter *.bin | Where-Object { $_.Name -notmatch '\.[01]\.bin$' }) {
-        $b = [IO.File]::ReadAllBytes($f.FullName)
-        if ($b.Length -lt 12 -or $b[0] -ne 0x4E -or $b[1] -ne 0x50 -or $b[3] -ne 0) { continue }
-        for ($at = 4; $at -lt [math]::Min(40, $b.Length); $at++) {
-            $n = [long]0; $shift = 0; $j = $at
-            while ($j -lt $b.Length -and $shift -lt 35) { $x = $b[$j]; $j++; $n = $n -bor ([long]($x -band 127) -shl $shift); $shift += 7; if ($x -lt 128) { break } }
-            if ($n -gt 0 -and $b.Length - ($j + 2 * $n) -eq 5) {
-                $found++
-                New-Item $Texts -ItemType Directory -Force | Out-Null
-                $to = Join-Path $Texts "Text nesalvat din Notepad$(if ($found -gt 1) { " ($found)" }).txt"
-                if (-not (Test-Path $to)) { [IO.File]::WriteAllText($to, ([Text.Encoding]::Unicode.GetString($b, $j, 2 * $n) -replace "`r`n?|`n", "`r`n"), $utf8) }
-                break
-            }
+        try { $b = Read-Shared $f.FullName } catch { $unread++; continue }
+        if ($b.Length -lt 12 -or $b[0] -ne 0x4E -or $b[1] -ne 0x50) { continue }
+        $from = 4; $name = 'Text nesalvat din Notepad'
+        if ($b[3] -eq 1) {
+            $n, $from = Read-Number $b 4
+            if ($n -le 0 -or $from + 2 * $n -gt $b.Length) { continue }
+            $path = [Text.Encoding]::Unicode.GetString($b, $from, 2 * $n); $from += 2 * $n
+            if (Test-Path -LiteralPath $path) { continue }
+            $name = [IO.Path]::GetFileNameWithoutExtension($path) + ' (din Notepad)'
+        } elseif ($b[3] -ne 0) { continue }
+        $text = $null
+        for ($at = $from; $at -lt [math]::Min($from + 90, $b.Length); $at++) {
+            $n, $j = Read-Number $b $at
+            if ($n -le 0 -or $b.Length - ($j + 2 * $n) -ne 5) { continue }
+            # A header read as if it were text has characters nobody types.
+            $try = [Text.Encoding]::Unicode.GetString($b, $j, 2 * $n)
+            if ($try -notmatch '[\x00-\x08\x0B\x0C\x0E-\x1F]') { $text = $try -replace "`r`n?|`n", "`r`n"; break }
+        }
+        if (-not $text -and $b.Length - $from -gt 200) { $unread++ }
+        if (-not $text -or -not $text.Trim()) { continue }
+        New-Item $Texts -ItemType Directory -Force | Out-Null
+        for ($k = 1; ; $k++) {
+            $to = Join-Path $Texts "$name$(if ($k -gt 1) { " ($k)" }).txt"
+            if (-not (Test-Path -LiteralPath $to)) { [IO.File]::WriteAllText($to, $text, $utf8); $brought++; break }
+            if ([IO.File]::ReadAllText($to, $utf8) -ceq $text) { $there++; break }
         }
     }
 }
-"Unsaved Notepad texts brought: $found"
+"Notepad texts brought: $brought, already there: $there, could not be read: $unread"
