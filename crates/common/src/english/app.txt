@@ -1581,3 +1581,9 @@ Choose a picture for the background
 
 Filme și muzică
 Video and music
+
+La fel și pe ecranul de blocare
+The same on the lock screen
+
+Aceeași poză când pornești și când blochezi calculatorul
+The same picture when you start and when you lock the computer

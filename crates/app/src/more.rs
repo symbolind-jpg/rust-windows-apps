@@ -4,8 +4,10 @@
 use std::path::Path;
 
 use smooth_platform::util::{reg_bytes, reg_keys, reg_set_text, reg_set_u32, reg_text, reg_u32};
-use smooth_platform::{apps, util};
+use smooth_platform::{apps, image, util, wallpaper};
 use comun::{f, t};
+use windows::Storage::Streams::{DataWriter, InMemoryRandomAccessStream};
+use windows::System::UserProfile::LockScreen;
 use windows::Win32::Graphics::Printing::*;
 use windows::Win32::System::Com::{CLSCTX_ALL, CoCreateInstance};
 use windows::Win32::System::Power::*;
@@ -240,7 +242,74 @@ pub fn queue(name: &str) {
 /// Needs COM on its thread.
 pub fn wallpaper(file: &Path) -> bool {
     // SAFETY: the string outlives the call.
-    unsafe { CoCreateInstance::<_, IDesktopWallpaper>(&DesktopWallpaper, None, CLSCTX_ALL).and_then(|w| w.SetWallpaper(None, &HSTRING::from(file))) }.is_ok()
+    let done = unsafe { CoCreateInstance::<_, IDesktopWallpaper>(&DesktopWallpaper, None, CLSCTX_ALL).and_then(|w| w.SetWallpaper(None, &HSTRING::from(file))) }.is_ok();
+    // The lock screen keeps the same one.
+    if done && lock_is_ours() {
+        lock_like_desktop();
+    }
+    done
+}
+
+// The picture shown while the computer is locked, and where one signs in. Only the picture: how
+// one signs in is not touched.
+
+const OURS: &str = r"Software\RustApps";
+const ROTATING: &str = r"Software\Microsoft\Windows\CurrentVersion\ContentDeliveryManager";
+
+pub fn lock_is_ours() -> bool {
+    reg_u32(HKEY_CURRENT_USER, OURS, "LockPicture") == Some(1)
+}
+
+/// The pixels as a `.bmp`, rows from the top.
+fn bitmap(i: &image::Pixels) -> Vec<u8> {
+    let mut out = b"BM".to_vec();
+    let size = 54 + u32::try_from(i.bgra.len()).unwrap_or(0);
+    for n in [size, 0, 54, 40, i.w, i.h.wrapping_neg(), 1 | 32 << 16, 0, size - 54, 0, 0, 0, 0] {
+        out.extend(n.to_le_bytes());
+    }
+    out.extend(&i.bgra);
+    out
+}
+
+fn lock_picture(file: &Path) -> windows::core::Result<()> {
+    // Kinds the lock screen does not read are given to it as plain pixels.
+    let known = file.extension().is_some_and(|e| ["jpg", "jpeg", "png", "bmp"].contains(&&*e.to_string_lossy().to_lowercase()));
+    let bytes = if known { std::fs::read(file)? } else { image::load(&file.to_string_lossy(), 3840).map(|i| bitmap(&i))? };
+    let stream = InMemoryRandomAccessStream::new()?;
+    let writer = DataWriter::CreateDataWriter(&stream)?;
+    writer.WriteBytes(&bytes)?;
+    writer.StoreAsync()?.join()?;
+    writer.FlushAsync()?.join()?;
+    writer.DetachStream()?;
+    stream.Seek(0)?;
+    LockScreen::SetImageStreamAsync(&stream)?.join()
+}
+
+/// The desktop's picture on the lock screen too.
+pub fn lock_like_desktop() -> bool {
+    let wallpaper::Picture::File(file) = wallpaper::current(0, 0) else { return false };
+    // Otherwise Windows puts another picture there each day, with words on it.
+    let _ = reg_set_u32(HKEY_CURRENT_USER, ROTATING, "RotatingLockScreenEnabled", 0);
+    let _ = reg_set_u32(HKEY_CURRENT_USER, ROTATING, "RotatingLockScreenOverlayEnabled", 0);
+    let _ = reg_set_u32(HKEY_CURRENT_USER, ROTATING, "SubscribedContent-338387Enabled", 0);
+    lock_picture(Path::new(&file)).is_ok()
+}
+
+/// Turned off, what was there before comes back.
+pub fn set_lock(on: bool) -> bool {
+    if on {
+        if !lock_is_ours() {
+            let before = LockScreen::OriginalImageFile().and_then(|u| u.AbsoluteUri()).map(|u| u.to_string_lossy()).unwrap_or_default();
+            let _ = reg_set_text(HKEY_CURRENT_USER, OURS, "LockBefore", &before);
+            let _ = reg_set_u32(HKEY_CURRENT_USER, OURS, "LockRotated", reg_u32(HKEY_CURRENT_USER, ROTATING, "RotatingLockScreenEnabled").unwrap_or(1));
+        }
+        return lock_like_desktop() && reg_set_u32(HKEY_CURRENT_USER, OURS, "LockPicture", 1).is_ok();
+    }
+    let before = reg_text(HKEY_CURRENT_USER, OURS, "LockBefore").unwrap_or_default();
+    let file = before.strip_prefix("file:///").map(|p| p.replace("%20", " ").replace('/', r"\")).filter(|p| Path::new(p).is_file()).unwrap_or_else(|| r"C:\Windows\Web\Screen\img100.jpg".into());
+    let done = lock_picture(Path::new(&file)).is_ok();
+    let _ = reg_set_u32(HKEY_CURRENT_USER, ROTATING, "RotatingLockScreenEnabled", reg_u32(HKEY_CURRENT_USER, OURS, "LockRotated").unwrap_or(1));
+    reg_set_u32(HKEY_CURRENT_USER, OURS, "LockPicture", 0).is_ok() && done
 }
 
 // When the screen and the computer go to sleep.
@@ -293,6 +362,27 @@ pub fn set_rest(battery: bool, now: Rest) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_bitmap_is_read_back_the_same() {
+        let of = image::Pixels { w: 3, h: 2, bgra: (0..24).map(|n| if n % 4 == 3 { 255 } else { n * 9 }).collect() };
+        let file = std::env::temp_dir().join(format!("bitmap-proba-{}.bmp", std::process::id()));
+        std::fs::write(&file, bitmap(&of)).unwrap();
+        // SAFETY: for this thread, which ends with the test.
+        let _ = unsafe { windows::Win32::System::Com::CoInitializeEx(None, windows::Win32::System::Com::COINIT_MULTITHREADED) };
+        let back = image::load(&file.to_string_lossy(), 100).unwrap();
+        let _ = std::fs::remove_file(&file);
+        assert_eq!((back.w, back.h), (3, 2));
+        assert!(back.bgra.chunks(4).zip(of.bgra.chunks(4)).all(|(a, b)| a[..3] == b[..3]));
+    }
+
+    /// Changes this computer: only by hand, `--ignored`.
+    #[test]
+    #[ignore = "changes the lock screen"]
+    fn the_lock_screen_takes_the_picture() {
+        assert!(set_lock(true) && lock_is_ours());
+    }
+
 
     #[test]
     fn what_windows_says_makes_sense() {

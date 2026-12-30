@@ -434,7 +434,23 @@ impl Settings {
                 }
             })
             .detach();
-        }))));
+        }))))
+        .child(row(glyph(Icon::Lock), t("La fel și pe ecranul de blocare"), t("Aceeași poză când pornești și când blochezi calculatorul"), {
+            let e = cx.entity();
+            Switch::new("lock", self.lock).label(t("La fel și pe ecranul de blocare")).key_stop().on_toggle(move |on, _, cx| {
+                e.update(cx, |this, cx| {
+                    this.lock = on;
+                    this.later("lock", move || more::set_lock(on), move |this, done, cx| {
+                        if !done {
+                            this.lock = !on;
+                            this.say(t("Windows nu a primit imaginea asta."), cx);
+                        }
+                        cx.notify();
+                    });
+                    cx.notify();
+                });
+            })
+        }));
         let ours = lang::chosen().unwrap_or_else(romanian);
         let languages = [("Română", true), ("English", false)].into_iter().fold(Segmented::new(), |all, (name, ro)| {
             all.child(pill(name, name, ours == ro).on_click(cx.listener(move |this, _, _, cx| {
