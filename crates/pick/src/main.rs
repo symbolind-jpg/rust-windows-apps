@@ -24,10 +24,12 @@ use comun::files::{self, Ask, Kind};
 use gpui::{App, Pixels, Point, Window, point, px};
 use raw_window_handle::{HasWindowHandle, RawWindowHandle};
 use smooth_platform::util;
-use windows::Win32::Foundation::{HWND, RECT};
+use windows::Win32::Foundation::{COLORREF, HWND, RECT};
 use windows::Win32::UI::HiDpi::GetDpiForWindow;
 use windows::Win32::UI::Input::KeyboardAndMouse::EnableWindow;
-use windows::Win32::UI::WindowsAndMessaging::{GWLP_HWNDPARENT, GetWindowRect, IsWindow, SetForegroundWindow, SetWindowLongPtrW};
+use windows::Win32::UI::WindowsAndMessaging::{
+    GWL_EXSTYLE, GWLP_HWNDPARENT, GetWindowLongPtrW, GetWindowRect, IsWindow, LWA_ALPHA, SetForegroundWindow, SetLayeredWindowAttributes, SetWindowLongPtrW, WS_EX_LAYERED,
+};
 
 #[derive(Debug, Default)]
 struct Wanted {
@@ -104,11 +106,17 @@ fn middle(of: HWND) -> Option<Point<Pixels>> {
     (r.left > -30000 && r.right > r.left).then(|| point(px((r.left + r.right) as f32 / 2. * k), px((r.top + r.bottom) as f32 / 2. * k)))
 }
 
-/// Stays above the window that asks.
+/// Stays above the window that asks, and is a touch see-through: a browser whose window is all
+/// under a solid one takes itself for hidden, and gives up the question it has just asked.
 fn belong(window: &Window, to: HWND) {
     if let Ok(RawWindowHandle::Win32(h)) = HasWindowHandle::window_handle(window).map(|h| h.as_raw()) {
+        let h = HWND(h.hwnd.get() as *mut _);
         // SAFETY: our own window, and one that was there a moment ago.
-        unsafe { SetWindowLongPtrW(HWND(h.hwnd.get() as *mut _), GWLP_HWNDPARENT, to.0 as isize) };
+        unsafe {
+            SetWindowLongPtrW(h, GWLP_HWNDPARENT, to.0 as isize);
+            SetWindowLongPtrW(h, GWL_EXSTYLE, GetWindowLongPtrW(h, GWL_EXSTYLE) | WS_EX_LAYERED.0 as isize);
+            let _ = SetLayeredWindowAttributes(h, COLORREF(0), 254, LWA_ALPHA);
+        }
     }
 }
 
