@@ -9,6 +9,7 @@ use windows::Win32::System::DataExchange::{CloseClipboard, EmptyClipboard, OpenC
 use windows::Win32::System::Memory::{GMEM_MOVEABLE, GlobalAlloc, GlobalLock, GlobalUnlock};
 use windows::Win32::System::Ole::CF_DIB;
 use windows::Win32::System::SystemInformation::GetLocalTime;
+use windows::Win32::UI::WindowsAndMessaging::{CreateWindowExW, DestroyWindow, HWND_MESSAGE, WINDOW_EX_STYLE, WINDOW_STYLE};
 use windows::core::{Error, Result, w};
 
 /// `Captură 2026-12-30 16.45.10`, as files may be called.
@@ -86,6 +87,17 @@ pub fn copy(owner: isize, p: &Pixels) -> Result<()> {
             let _ = put(RegisterClipboardFormatW(w!("PNG")), &[&png]);
         }
         let _ = CloseClipboard();
+        done
+    }
+}
+
+/// The same without a window of ours on the screen: the clipboard still wants one that owns it.
+pub fn copy_alone(p: &Pixels) -> Result<()> {
+    // SAFETY: a hidden window of a class Windows has, gone again before returning.
+    unsafe {
+        let h = CreateWindowExW(WINDOW_EX_STYLE(0), w!("STATIC"), None, WINDOW_STYLE(0), 0, 0, 0, 0, Some(HWND_MESSAGE), None, None, None)?;
+        let done = copy(h.0 as isize, p);
+        let _ = DestroyWindow(h);
         done
     }
 }

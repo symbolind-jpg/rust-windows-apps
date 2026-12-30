@@ -827,6 +827,11 @@ fn chosen(p: Option<Pixels>, cx: &mut App) {
         }
         return;
     };
+    // Asked for with a key: the picture is ready to paste, and nothing opens in the way.
+    if known.is_none() && keep::copy_alone(&p).is_ok() {
+        cx.quit();
+        return;
+    }
     let show = |e: &mut Editor, window: &mut Window, cx: &mut Context<Editor>| {
         let copied = keep::copy(hwnd(window), &p).is_ok();
         e.show(p, None, cx);
