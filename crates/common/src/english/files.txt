@@ -1,0 +1,251 @@
+Deschide o poză
+Open a picture
+
+Numele fișierului
+File name
+
+Caută în folder
+Search this folder
+
+Scrie sau lipește o cale
+Type or paste a path
+
+Disc {}
+Disk {}
+
+Stick {}
+USB stick {}
+
+Rețea {}
+Network {}
+
+CD sau DVD {}
+CD or DVD {}
+
+Discuri
+Drives
+
+Recente
+Recent
+
+Modificat
+Changed
+
+Toate fișierele
+All files
+
+Alege folderul
+Choose this folder
+
+Înapoi (Alt+←)
+Back (Alt+←)
+
+Înainte (Alt+→)
+Forward (Alt+→)
+
+Un folder mai sus (Alt+↑)
+Up one folder (Alt+↑)
+
+Șterge ce ai căutat
+Clear the search
+
+Folder nou
+New folder
+
+Folder nou (Ctrl+Shift+N)
+New folder (Ctrl+Shift+N)
+
+Numele folderului
+Folder name
+
+Fă folderul
+Create the folder
+
+Arată ca listă
+Show as a list
+
+Arată cu poze mari
+Show large pictures
+
+Arată și ce e ascuns
+Show hidden files
+
+Citește din nou
+Refresh
+
+Se citește „{}”…
+Reading “{}”…
+
+{} alese
+{} selected
+
+Folderul e gol.
+The folder is empty.
+
+Niciun folder înăuntru.
+No folders inside.
+
+Aici nu e niciun fișier de felul ales.
+No files of the chosen kind here.
+
+Nu e nimic cu numele ăsta aici.
+Nothing with this name here.
+
+Nu e nimic la calea asta.
+There is nothing at this path.
+
+Folderul acela nu există.
+That folder does not exist.
+
+Nu găsesc folderul ăsta.
+This folder can't be found.
+
+Windows nu te lasă în folderul ăsta.
+Windows does not let you into this folder.
+
+Scrie un nume pentru fișier.
+Type a name for the file.
+
+Windows nu primește numele ăsta.
+Windows does not accept this name.
+
+Există deja ceva cu numele ăsta.
+Something with this name already exists.
+
+Nu se poate face un folder aici.
+A folder can't be created here.
+
+„{}” există deja. Îl înlocuiești?
+“{}” already exists. Replace it?
+
+Ce e acum în el se pierde.
+What is in it now will be lost.
+
+Înlocuiește
+Replace
+
+Copiază fișierul
+Copy the file
+
+Fișierul e copiat. Apasă Ctrl+V unde vrei.
+The file is copied. Press Ctrl+V where you want it.
+
+Nu s-a putut copia. Mai încearcă.
+It could not be copied. Try again.
+
+Copiază calea
+Copy the path
+
+Calea e copiată.
+The path is copied.
+
+Deschide folderul
+Open the folder
+
+Copiază textul
+Copy the text
+
+Am copiat textul.
+Text copied.
+
+Copiază poza
+Copy the picture
+
+Copiază imaginea
+Copy the picture
+
+Copiază textul din imagine
+Copy the text in the picture
+
+Lipește imaginea copiată
+Paste the copied picture
+
+Înapoi un pas
+Undo
+
+Înainte un pas
+Redo
+
+Deschide altă poză…
+Open another picture…
+
+Deschide cu alt program…
+Open with another program…
+
+Cât încape în fereastră
+Fit to the window
+
+La mărimea ei
+Actual size
+
+Pe tot ecranul
+Full screen
+
+Rotește la dreapta
+Rotate right
+
+Rotește la stânga
+Rotate left
+
+Eveniment nou
+New event
+
+Mergi la ziua de azi
+Go to today
+
+Oprește alarma
+Turn the alarm off
+
+Pornește alarma
+Turn the alarm on
+
+Arată-le pe toate
+Show them all
+
+Litere ca la început
+Original text size
+
+Deschide {}
+Open {}
+
+Închide fila
+Close the tab
+
+Filme, muzică și liste
+Videos, music and lists
+
+Alege subtitrarea
+Choose the subtitles
+
+Adaugă la listă
+Add to the list
+
+Deschide un folder
+Open a folder
+
+Lista mea.m3u8
+My list.m3u8
+
+Desktop
+Desktop
+
+Descărcări
+Downloads
+
+Documente
+Documents
+
+Videoclipuri
+Videos
+
+Liste
+Lists
+
+Subtitrări
+Subtitles
+
+Documente PDF
+PDF documents
+
+Un nume de fișier nu poate avea < > : 
+A file name can't have < > : " / \ | ? * and can't end with a dot.

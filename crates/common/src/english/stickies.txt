@@ -1,0 +1,46 @@
+Scrie aici
+Write here
+
+Alt bilet
+New note
+
+Alt bilet (Ctrl+N)
+New note (Ctrl+N)
+
+Ține-l deasupra
+Keep on top
+
+Lasă-l printre ferestre
+Let other windows cover it
+
+Aruncă
+Throw away
+
+Aruncă (textul rămâne în Coș)
+Throw away (the text stays in the Recycle Bin)
+
+Strânge
+Put away
+
+Strânge-l; revine din Start
+Put it away; it comes back from Start
+
+Galben
+Yellow
+
+Verde
+Green
+
+Albastru
+Blue
+
+Roz
+Pink
+
+Mov
+Purple
+
+Gri
+Gray
+
+

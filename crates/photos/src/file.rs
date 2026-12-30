@@ -210,7 +210,7 @@ fn shown_time(t: FILETIME, local: bool) -> Option<String> {
     }
     const MONTHS: [&str; 12] = ["ianuarie", "februarie", "martie", "aprilie", "mai", "iunie", "iulie", "august", "septembrie", "octombrie", "noiembrie", "decembrie"];
     let month = MONTHS.get(usize::from(s.wMonth).checked_sub(1)?)?;
-    Some(format!("{} {month} {}, {:02}:{:02}", s.wDay, s.wYear, s.wHour, s.wMinute))
+    Some(format!("{} {} {}, {:02}:{:02}", s.wDay, comun::t(month), s.wYear, s.wHour, s.wMinute))
 }
 
 fn file_time(t: SystemTime) -> Option<FILETIME> {

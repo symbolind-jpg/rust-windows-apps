@@ -1,0 +1,29 @@
+[package]
+name = "birou"
+description = "Desktop: our menu under the right button of the mouse"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+arke-ui.workspace = true
+comun = { path = "../common" }
+gpui.workspace = true
+gpui_platform.workspace = true
+smooth-platform.workspace = true
+raw-window-handle = "0.6"
+flume.workspace = true
+windows.workspace = true
+zip.workspace = true
+
+[dev-dependencies]
+tempfile.workspace = true
+# `#[implement]` of the folder view the tests make for themselves
+windows-core.workspace = true
+
+[features]
+proba = ["comun/proba"]
+
+[build-dependencies]
+embed-resource = "3"

@@ -14,7 +14,7 @@ use windows::core::{Error, Result, w};
 
 /// `Captură 2026-12-30 16.45.10`, as files may be called.
 pub fn new_name() -> String {
-    format!("Captură {}", moment())
+    comun::f("Captură {}", &[&moment()])
 }
 
 /// The date and time, as files may be called.
@@ -30,7 +30,7 @@ fn free(dir: &std::path::Path, name: &str) -> PathBuf {
 }
 
 pub fn save(p: &Pixels, dir: Option<PathBuf>, name: &str) -> std::io::Result<PathBuf> {
-    let dir = dir.unwrap_or_else(|| comun::disk::pictures().join("Capturi"));
+    let dir = dir.unwrap_or_else(|| comun::disk::ours(&comun::disk::pictures(), "Capturi"));
     std::fs::create_dir_all(&dir)?;
     let path = free(&dir, name);
     image::save_png(&path, p).map_err(std::io::Error::other)?;

@@ -7,11 +7,20 @@ $prog = "$env:LOCALAPPDATA\Programs"
 $start = "$env:APPDATA\Microsoft\Windows\Start Menu\Programs"
 $all = [ordered]@{
     setari = 'SetarileMele'; poze = 'PozeleMele'; notite = 'NotiteleMele'; filme = 'FilmeleMele'; pdfuri = 'PdfurileMele'; capturi = 'CapturileMele'
-    ceas = 'CeasulMeu'; reportofon = 'Reportofon'; forja = 'Forja'; vizor = 'Vizor'; zile = 'Zile'; biletele = 'Bilet'
+    ceas = 'CeasulMeu'; reportofon = 'Reportofon'; forja = 'Forja'; vizor = 'Vizor'; zile = 'Zile'; biletele = 'Bilet'; birou = 'Birou'
 }
+
+# Romanian stays for those who had the programs before there was a choice; later it is in Settings.
+$lang = 'HKCU:\Software\RustApps'
+if ((Test-Path "$prog\SetarileMele\setari.exe") -and $null -eq (Get-ItemProperty $lang -ErrorAction SilentlyContinue).Limba) {
+    New-Item $lang -Force | Out-Null; Set-ItemProperty $lang Limba 1 -Type DWord
+}
+$ro = (Get-ItemProperty $lang -ErrorAction SilentlyContinue).Limba -eq 1 -or ($null -eq (Get-ItemProperty $lang -ErrorAction SilentlyContinue).Limba -and ((Get-WinUserLanguageList).LanguageTag -match '^ro'))
 
 # The keys watcher keeps its file in use while it runs.
 Get-CimInstance Win32_Process -Filter "Name='capturi.exe'" | Where-Object { $_.CommandLine -like '*--paza*' } | ForEach-Object { Stop-Process -Id $_.ProcessId -Force }
+# So does the one that waits for a right click on the desktop.
+if (Test-Path "$prog\Birou\birou.exe") { Start-Process "$prog\Birou\birou.exe" '--opreste' -Wait }
 Start-Sleep -Milliseconds 500
 foreach ($p in $all.Keys) {
     if (-not (Test-Path "$From\$p.exe")) { "$p : missing, skipped"; continue }
@@ -24,15 +33,22 @@ $setari = "$prog\SetarileMele\setari.exe"; $capturi = "$prog\CapturileMele\captu
 
 # PrtScn, Win+Shift+S: screenshot. Win+Shift+T: copy text. Win+Shift+R: film. Win+I: settings. Ctrl+Shift+Esc: what is running.
 Set-ItemProperty 'HKCU:\Control Panel\Keyboard' PrintScreenKeyForSnippingEnabled 0 -Type DWord
-Set-ItemProperty 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run' CapturileMele "`"$capturi`" --paza"
+# These start when you sign in, under the names seen in the list of startup apps.
+$run = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run'
+Remove-ItemProperty $run CapturileMele, Bilet -ErrorAction SilentlyContinue
+Set-ItemProperty $run Capture "`"$capturi`" --paza"
 Start-Process $capturi '--paza'
 
 # The sticky notes left on the screen come back when you sign in; with none, nothing stays open.
-Set-ItemProperty 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run' Bilet "`"$biletele`" --pornire"
+Set-ItemProperty $run Sticky "`"$biletele`" --pornire"
+
+# The menu on the desktop.
+Set-ItemProperty $run Desktop "`"$prog\Birou\birou.exe`" --paza"
+Start-Process "$prog\Birou\birou.exe" '--paza'
 
 # The calculator: in Start and on its key.
 $l = (New-Object -ComObject WScript.Shell).CreateShortcut("$start\Calculator.lnk")
-$l.TargetPath = $setari; $l.Arguments = '--calculator'; $l.Description = 'Calculatorul din setari'; $l.Save()
+$l.TargetPath = $setari; $l.Arguments = '--calculator'; $l.Description = $(if ($ro) { 'Calculator' } else { 'Calculator, from our Settings' }); $l.Save()
 $k = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\AppKey\18'
 New-Item $k -Force | Out-Null; Set-ItemProperty $k ShellExecute "$start\Calculator.lnk"
 
@@ -45,8 +61,8 @@ foreach ($x in @(@('notepad.exe', $notite), @('mspaint.exe', $capturi), @('taskm
 # Right click on a folder: our terminal.
 foreach ($k in 'Directory\shell\Forja', 'Directory\Background\shell\Forja') {
     New-Item "HKCU:\Software\Classes\$k\command" -Force | Out-Null
-    Set-Item "HKCU:\Software\Classes\$k" ("Deschide " + [char]0xEE + "n Terminal")
+    Set-Item "HKCU:\Software\Classes\$k" $(if ($ro) { "Deschide " + [char]0xEE + "n Terminal" } else { 'Open in Terminal' })
     Set-ItemProperty "HKCU:\Software\Classes\$k" Icon "$forja,0"
     Set-Item "HKCU:\Software\Classes\$k\command" "`"$forja`" `"%V`""
 }
-"In Start: Settings, Photos, Notes, Player, PDF, Capture, Clock, Recorder, Terminal, Camera, Calendar, Sticky"
+"In Start: Settings, Photos, Notes, Player, PDF, Capture, Clock, Recorder, Terminal, Camera, Calendar, Sticky, Desktop"

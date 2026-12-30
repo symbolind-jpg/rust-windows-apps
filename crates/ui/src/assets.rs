@@ -216,6 +216,17 @@ icons![
     Bluetooth => "bluetooth",
     Wifi => "wifi",
     Headphones => "headphones",
+    Cursor => "cursor",
+    Marker => "marker",
+    Underline => "underline",
+    Strike => "strike",
+    Note => "note",
+    Sign => "sign",
+    Eraser => "eraser",
+    Print => "print",
+    Save => "save",
+    TurnRight => "turn-right",
+    TurnLeft => "turn-left",
 ];
 
 impl Icon {

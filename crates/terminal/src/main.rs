@@ -13,6 +13,7 @@ use arke_ui::chrome::{self, ChromeExt as _};
 use arke_ui::components::{self, Button, ButtonVariant, Dialog, DialogButtons, IconButton};
 use arke_ui::motion;
 use arke_ui::theme::{self, UiFont as _};
+use comun::menu;
 use gpui::{
     App, Bounds, ClipboardItem, Context, ElementInputHandler, EntityInputHandler, FocusHandle, FontStyle, FontWeight, Hsla, KeyDownEvent, MouseButton, MouseDownEvent, MouseMoveEvent, MouseUpEvent, Pixels, Point, ScrollEvent, SharedString, StrikethroughStyle, TextAlign, TextRun, UTF16Selection,
     UnderlineStyle, Window, WindowControlArea, canvas, div, fill, point, prelude::*, px, size,
@@ -51,6 +52,7 @@ struct Forge {
     said: flume::Sender<(u64, Said)>,
     shells: Vec<Shell>,
     menu: bool,
+    right: Option<menu::Menu<Self>>,
     font: f32,
     /// A cell, and where the first one is.
     cell: gpui::Size<Pixels>,
@@ -165,6 +167,7 @@ impl Forge {
             said,
             shells: pty::shells(),
             menu: false,
+            right: None,
             font: 14.,
             cell: size(px(8.), px(18.)),
             origin: Point::default(),
@@ -187,7 +190,7 @@ impl Forge {
         let mut term = Term::new(cols, rows);
         let pty = Pty::start(&shell.command, self.dir.as_ref().or(home.as_ref()).map(PathBuf::as_path), cols, rows, move |s| said.send((id, s)).is_ok()).ok();
         if pty.is_none() {
-            term.feed(format!("Nu am putut porni {}.", shell.name).as_bytes());
+            term.feed(comun::f("Nu am putut porni {}.", &[&comun::t(shell.name)]).as_bytes());
         }
         self.tabs.push(Tab { id, over: pty.is_none(), shell, term, pty, above: 0, picked: None });
         (self.at, self.menu) = (self.tabs.len() - 1, false);
@@ -262,6 +265,49 @@ impl Forge {
             return cx.notify();
         }
         self.send(pasted(&text, marks), cx);
+    }
+
+    /// The menu of the text.
+    fn items(&self) -> Vec<menu::Item<Self>> {
+        use menu::Item;
+        let picked = self.tabs.get(self.at).and_then(|t| t.picked).is_some_and(|(a, b)| a != b);
+        let letters = |text: &'static str, keys: &'static str, to: fn(f32) -> f32| {
+            Item::new(text, move |this: &mut Self, _, cx| {
+                this.font = to(this.font);
+                cx.notify();
+            })
+            .keys(keys)
+        };
+        let mut all = vec![
+            Item::new(comun::t("Copiază"), |this: &mut Self, _, cx| {
+                this.copy(cx);
+            }).icon(Icon::Copy).keys("Ctrl+C").can(picked),
+            Item::new(comun::t("Lipește"), |this: &mut Self, _, cx| this.paste(cx)).icon(Icon::Paste).keys("Ctrl+V"),
+            Item::line(),
+            letters(comun::t("Litere mai mari"), "Ctrl++", |f| (f + 1.).min(32.)),
+            letters(comun::t("Litere mai mici"), "Ctrl+-", |f| (f - 1.).max(9.)),
+            letters(comun::t("Litere ca la început"), "Ctrl+0", |_| 14.),
+            Item::line(),
+        ];
+        all.extend(self.shell_items());
+        all
+    }
+
+    /// Another tab, or an end to this one.
+    fn shell_items(&self) -> Vec<menu::Item<Self>> {
+        use menu::Item;
+        let mut all: Vec<Item<Self>> = self
+            .shells
+            .iter()
+            .enumerate()
+            .map(|(i, s)| {
+                let shell = s.clone();
+                Item::new(comun::f("Deschide {}", &[&comun::t(s.name)]), move |this: &mut Self, _, cx| this.open(shell.clone(), cx)).icon(Icon::Plus).keys(if i == 0 { "Ctrl+Shift+T" } else { "" })
+            })
+            .collect();
+        all.push(Item::line());
+        all.push(Item::new(comun::t("Închide fila"), |this: &mut Self, window, cx| this.close(this.at, window, cx)).icon(Icon::Close).keys("Ctrl+Shift+W").can(!self.tabs.is_empty()));
+        all
     }
 
     fn key(&mut self, e: &KeyDownEvent, window: &mut Window, cx: &mut Context<Self>) {
@@ -425,7 +471,7 @@ impl Forge {
                 let on = i == self.at;
                 // Shells call themselves by their whole path.
                 let own = t.term.title.trim();
-                let name = if own.is_empty() || own.to_lowercase().ends_with(".exe") { t.shell.name.to_owned() } else { own.to_owned() };
+                let name = if own.is_empty() || own.to_lowercase().ends_with(".exe") { comun::t(t.shell.name).to_owned() } else { own.to_owned() };
                 div()
                     .id(("tab", t.id))
                     .a11y_toggle(name.clone(), on)
@@ -442,10 +488,18 @@ impl Forge {
                     .when(on, |d| d.bg(theme::selection()))
                     .when(!on, |d| d.text_color(theme::text_muted()).hover(|s| s.bg(theme::wash())))
                     .child(div().flex_1().min_w_0().overflow_hidden().whitespace_nowrap().text_ellipsis().child(name))
-                    .child(IconButton::new(("close", t.id), Icon::Close, "Închide").quiet().on_click(cx.listener(move |this, _, window, cx| {
+                    .child(IconButton::new(("close", t.id), Icon::Close, comun::t("Închide")).quiet().on_click(cx.listener(move |this, _, window, cx| {
                         cx.stop_propagation();
                         this.close(i, window, cx);
                     })))
+                    .on_mouse_down(
+                        menu::BUTTON,
+                        menu::opens(cx, |t| &mut t.right, move |this, window, cx| {
+                            this.at = i;
+                            this.focus.focus(window, cx);
+                            this.shell_items()
+                        }),
+                    )
                     .on_click(cx.listener(move |this, _, window, cx| {
                         this.at = i;
                         this.focus.focus(window, cx);
@@ -462,7 +516,7 @@ impl Forge {
             .pl(theme::s_8())
             .pr(theme::s_8())
             .children(tabs)
-            .child(IconButton::new("more", Icon::Plus, "Deschide altul").tooltip(|_, cx| cx.new(|_| comun::Hint("Deschide altul (Ctrl+Shift+T)".into())).into()).on_click(cx.listener(|this, _, window, cx| {
+            .child(IconButton::new("more", Icon::Plus, comun::t("Deschide altul")).tooltip(|_, cx| cx.new(|_| comun::Hint("Deschide altul (Ctrl+Shift+T)".into())).into()).on_click(cx.listener(|this, _, window, cx| {
                 this.menu = !this.menu;
                 this.focus.focus(window, cx);
                 cx.notify();
@@ -648,7 +702,7 @@ impl Render for Forge {
                 .enumerate()
                 .map(|(i, s)| {
                     let shell = s.clone();
-                    div().id(("shell", i)).a11y_button(s.name).px(theme::s_12()).h(theme::h_ctl()).flex().items_center().rounded(theme::r_8()).cursor_pointer().hover(|s| s.bg(theme::wash())).child(s.name).on_click(cx.listener(move |this, _, window, cx| {
+                    div().id(("shell", i)).a11y_button(comun::t(s.name)).px(theme::s_12()).h(theme::h_ctl()).flex().items_center().rounded(theme::r_8()).cursor_pointer().hover(|s| s.bg(theme::wash())).child(comun::t(s.name)).on_click(cx.listener(move |this, _, window, cx| {
                         this.open(shell.clone(), cx);
                         this.focus.focus(window, cx);
                     }))
@@ -659,21 +713,21 @@ impl Render for Forge {
         });
         let ask = self.paste.as_ref().map(|t| {
             let n = t.trim_end().lines().count();
-            let cancel = Button::new("no", "Renunț").on_click(cx.listener(|this, _, window, cx| {
+            let cancel = Button::new("no", comun::t("Renunț")).on_click(cx.listener(|this, _, window, cx| {
                 this.paste = None;
                 this.focus.focus(window, cx);
                 cx.notify();
             }));
-            let ok = Button::new("yes", "Lipește").variant(ButtonVariant::Primary).on_click(cx.listener(|this, _, window, cx| {
+            let ok = Button::new("yes", comun::t("Lipește")).variant(ButtonVariant::Primary).on_click(cx.listener(|this, _, window, cx| {
                 if let Some(t) = this.paste.take() {
                     this.send(pasted(&t, false), cx);
                 }
                 this.focus.focus(window, cx);
             }));
             let e = cx.entity();
-            Dialog::new("ask", format!("Lipești {n}{} rânduri?", if n >= 20 && !(1..20).contains(&(n % 100)) { " de" } else { "" }))
+            Dialog::new("ask", if n >= 20 && !(1..20).contains(&(n % 100)) { comun::f("Lipești {} de rânduri?", &[&n]) } else { comun::f("Lipești {} rânduri?", &[&n]) })
                 .alert(true)
-                .message("Fiecare rând pornește singur, ca o comandă.")
+                .message(comun::t("Fiecare rând pornește singur, ca o comandă."))
                 .on_dismiss(move |_, _, cx| {
                     e.update(cx, |this, cx| {
                         this.paste = None;
@@ -693,6 +747,9 @@ impl Render for Forge {
             .text_size(theme::fs_14())
             .text_color(theme::text())
             .bg(theme::frame())
+            .capture_key_down(cx.listener(|this, e: &KeyDownEvent, window, cx| {
+                menu::key(this, |t| &mut t.right, &e.keystroke.key, window, cx);
+            }))
             .on_key_down(cx.listener(|this, e: &KeyDownEvent, window, cx| this.key(e, window, cx)))
             .on_mouse_move(cx.listener(|this, e: &MouseMoveEvent, _, cx| this.drag(e, cx)))
             .on_mouse_up(
@@ -718,14 +775,11 @@ impl Render for Forge {
                     .overflow_hidden()
                     .cursor_text()
                     .on_mouse_down(MouseButton::Left, cx.listener(|this, e: &MouseDownEvent, window, cx| this.press(e, window, cx)))
-                    // As everywhere in Windows' consoles: the right button copies, or pastes.
                     .on_mouse_down(
-                        MouseButton::Right,
-                        cx.listener(|this, _, window, cx| {
+                        menu::BUTTON,
+                        menu::opens(cx, |t| &mut t.right, |this, window, cx| {
                             this.focus.focus(window, cx);
-                            if !this.copy(cx) {
-                                this.paste(cx);
-                            }
+                            this.items()
                         }),
                     )
                     .on_scroll(cx.listener(|this, e: &ScrollEvent, _, cx| this.wheel(e, cx)))
@@ -733,6 +787,7 @@ impl Render for Forge {
             )
             .children(menu)
             .children(ask)
+            .children(menu::draw(self.right.as_ref(), |t| &mut t.right, window, cx))
             .children(chrome::resize_frame(window))
     }
 }

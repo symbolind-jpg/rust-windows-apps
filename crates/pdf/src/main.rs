@@ -1,15 +1,17 @@
-//! PDF: reads PDFs.
+//! PDF: reads PDFs, marks them, signs them, fills them in, prints them.
 #![windows_subsystem = "windows"]
 
-mod layout;
-mod pages;
+mod draw;
+mod panels;
+mod tools;
+mod view;
 
 use std::cell::Cell;
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
 use std::sync::Arc;
-use std::time::Duration;
+use std::time::{Duration, SystemTime};
 
 use arke_ui::a11y::{self, A11yExt as _};
 use arke_ui::assets::{Assets, Icon};
@@ -18,24 +20,39 @@ use arke_ui::components::{self, Button, ButtonVariant, IconButton};
 use arke_ui::motion;
 use arke_ui::text_input::{self, InputEvent, TextInput};
 use arke_ui::theme::{self, UiFont as _};
+use comun::files::Ask as Files;
+use comun::{f, t};
+use foi::edit::{How, Past, State};
+use foi::layout::{Column, GAP};
+use foi::pages::{self, Bytes, Desk, Draw, Job, Letters, PRINT, Said, Spot, Want};
+use foi::read::{self, Info};
+use foi::text::Text;
+use foi::write::{self, Added};
 use gpui::{
-    AnyElement, App, Bounds, Context, Entity, ExternalPaths, FocusHandle, Focusable as _, KeyDownEvent, MouseButton, MouseDownEvent, MouseMoveEvent, MouseUpEvent, PathPromptOptions, Pixels, Point, RenderImage, ScrollEvent, SharedString,
-    UniformListScrollHandle, Window, WindowControlArea, canvas, div, img, prelude::*, px, size, svg, uniform_list,
+    AnyElement, App, Bounds, Context, Entity, ExternalPaths, FocusHandle, Focusable as _, KeyDownEvent, MouseButton, MouseDownEvent, MouseMoveEvent, MouseUpEvent, Pixels, Point, RenderImage, ScrollEvent, SharedString,
+    UniformListScrollHandle, Window, WindowControlArea, canvas, div, prelude::*, px, size,
 };
 use smooth_platform::util;
 use windows::Win32::System::Registry::HKEY_CURRENT_USER;
 
-use layout::{Column, GAP};
-use pages::{Desk, Said, Want};
+use panels::{Printing, Signing};
+use tools::{Hold, Over, Sign, Tool, Typing, What};
+use view::{Chosen, Found, Sharp};
 
 const TITLE: &str = "PDF";
+/// Of the files opened and saved.
+const PDFS: &[comun::files::Kind] = &[("PDF", &["pdf"])];
+/// What pages can be added from.
+const ADDED: &[comun::files::Kind] = &[("PDF-uri și poze", &["pdf", "jpg", "jpeg", "png", "webp", "gif", "bmp", "tif", "tiff", "heic", "heif", "avif", "jxl", "jfif"])];
 const ID: &str = "PdfurileMele";
+const KEY: &str = r"Software\PdfurileMele";
 /// The page each file was left at.
 const PLACES: &str = r"Software\PdfurileMele\Locuri";
-const SIDE: f32 = 170.;
 const SMALL: u32 = 220;
 /// A page is drawn again this long after the zoom rests.
 const REST: Duration = Duration::from_millis(120);
+/// The room the tools take at the bottom.
+const TOOLS: f32 = 76.;
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Fit {
@@ -44,19 +61,36 @@ enum Fit {
     Free,
 }
 
-#[derive(Clone, Copy, PartialEq)]
-enum Hold {
-    /// The paper itself: where the pointer and the paper were.
-    Paper(Point<Pixels>, (f32, f32)),
-    Bar(f32),
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Side {
+    None,
+    Pages,
+    Contents,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Panel {
+    Sign,
+    Print,
+    About,
+}
+
+#[derive(Clone)]
+enum Ask {
+    /// There are changes; what is opened next, or nothing when the window closes.
+    Leave(Option<PathBuf>),
 }
 
 struct Pdfs {
     focus: FocusHandle,
     path: Option<PathBuf>,
     round: u64,
-    desk: Option<Arc<Desk>>,
+    desk: Option<Arc<Desk<Draw>>>,
+    letters: Option<Arc<Desk<Letters>>>,
+    jobs: Option<Arc<Desk<Vec<Job>>>>,
     answers: flume::Sender<(u64, Said)>,
+    /// The pages of the file itself, then those shown now.
+    base: Vec<(f32, f32)>,
     sizes: Vec<(f32, f32)>,
     column: Column,
     fit: Fit,
@@ -66,17 +100,77 @@ struct Pdfs {
     /// Where the pages are drawn, as measured on the last frame.
     room: Rc<Cell<Bounds<Pixels>>>,
     seen: (f32, f32),
-    sharp: HashMap<usize, (u32, Arc<RenderImage>)>,
-    small: HashMap<usize, Arc<RenderImage>>,
+    sharp: HashMap<u32, Sharp>,
+    small: HashMap<u32, (u64, Arc<RenderImage>)>,
     small_wanted: Rc<Cell<(usize, usize)>>,
     asked: Vec<Want>,
     zoomed: usize,
-    list: bool,
+    side: Side,
     /// The page the list was last scrolled to.
     listed: Option<usize>,
     list_scroll: UniformListScrollHandle,
+    items_scroll: UniformListScrollHandle,
+
+    state: State,
+    past: Past,
+    /// The change that is in the file on the disk.
+    saved: u32,
+    written: Option<SystemTime>,
+    info: Option<Arc<Info>>,
+    /// It can only be read.
+    fixed: bool,
+    signed_told: bool,
+    /// As opened, and as it is now with the changes on.
+    bytes: Option<Bytes>,
+    now: Option<Bytes>,
+    password_used: Option<String>,
+    added: Vec<Arc<Added>>,
+    last_mark: u32,
+    last_leaf: u32,
+    /// The changes as numbered for drawing, and what each was made of.
+    version: u32,
+    versions: HashMap<u32, State>,
+    drawn: State,
+    drawn_version: u32,
+
+    texts: HashMap<Spot, Arc<Text>>,
+    read_asked: Vec<Spot>,
+    chosen: Option<Chosen>,
+    found: Found,
+    finding: bool,
+
+    tool: Tool,
+    inks: [usize; 4],
+    pen: f64,
+    letters_size: f64,
     hold: Option<Hold>,
+    pressed: Point<Pixels>,
+    pointer: Point<Pixels>,
+    over: Over,
+    /// The mark that is chosen: one put here, or one found in the file.
+    lifted: Option<u32>,
+    old: Option<(usize, read::ObjectId)>,
+    placing: Option<Sign>,
+    pictures: HashMap<usize, Arc<RenderImage>>,
+    typing: Option<Typing>,
+    typed: Entity<TextInput>,
+    /// The pages picked in the panel, and the one picked first.
+    picked: Vec<u32>,
+    /// The field whose choices are open.
+    list: Option<usize>,
+
+    menu: bool,
+    /// Where the right button opened it.
+    menu_at: Option<Point<Pixels>>,
+    panel: Option<Panel>,
+    ask: Option<Ask>,
+    /// What follows once it is saved.
+    after: Option<Option<PathBuf>>,
+    signing: Signing,
+    printing: Printing,
+
     number: Entity<TextInput>,
+    search: Entity<TextInput>,
     password: Entity<TextInput>,
     locked: Option<bool>,
     failed: bool,
@@ -120,7 +214,24 @@ impl Pdfs {
             cx.notify();
         })
         .detach();
-        cx.on_release(|this, _| this.keep_place()).detach();
+        cx.on_release(|this, _| {
+            this.keep_place();
+            this.close_all();
+        })
+        .detach();
+        let me = cx.entity().downgrade();
+        window.on_window_should_close(cx, move |window, cx| {
+            me.update(cx, |this, cx| {
+                this.end_typing(window, cx);
+                if this.dirty() {
+                    this.ask = Some(Ask::Leave(None));
+                    cx.notify();
+                    return false;
+                }
+                true
+            })
+            .unwrap_or(true)
+        });
         let number = cx.new(|cx| TextInput::new("", cx).key_stop());
         cx.subscribe_in(&number, window, |this, n, e: &InputEvent, window, cx| match e {
             InputEvent::Confirm => {
@@ -133,8 +244,26 @@ impl Pdfs {
             InputEvent::Changed => {}
         })
         .detach();
+        let search = cx.new(|cx| TextInput::new(t("Caută în PDF"), cx).key_stop());
+        cx.subscribe_in(&search, window, |this, _, e: &InputEvent, window, cx| match e {
+            InputEvent::Confirm => this.step_hit(window.modifiers().shift, cx),
+            InputEvent::Cancel => this.end_finding(window, cx),
+            InputEvent::Changed => this.look_for(cx),
+        })
+        .detach();
+        let typed = cx.new(|cx| TextInput::new("", cx).key_stop());
+        cx.subscribe_in(&typed, window, |this, _, e: &InputEvent, window, cx| match e {
+            InputEvent::Confirm => this.end_typing(window, cx),
+            InputEvent::Cancel => {
+                this.typing = None;
+                this.focus.focus(window, cx);
+                cx.notify();
+            }
+            InputEvent::Changed => cx.notify(),
+        })
+        .detach();
         let password = cx.new(|cx| {
-            let mut p = TextInput::new("Parola", cx).key_stop();
+            let mut p = TextInput::new(t("Parola"), cx).key_stop();
             p.set_masked(true, cx);
             p
         });
@@ -144,12 +273,17 @@ impl Pdfs {
             }
         })
         .detach();
+        let signing = Signing::new(window, cx);
+        let printing = Printing::new(cx);
         let mut this = Self {
             focus: cx.focus_handle(),
             path: None,
             round: 0,
             desk: None,
+            letters: None,
+            jobs: None,
             answers,
+            base: vec![],
             sizes: vec![],
             column: Column::default(),
             fit: Fit::Width,
@@ -163,11 +297,58 @@ impl Pdfs {
             small_wanted: Rc::default(),
             asked: vec![],
             zoomed: 0,
-            list: false,
+            side: Side::None,
             listed: None,
             list_scroll: UniformListScrollHandle::new(),
+            items_scroll: UniformListScrollHandle::new(),
+            state: State::default(),
+            past: Past::default(),
+            saved: 0,
+            written: None,
+            info: None,
+            fixed: false,
+            signed_told: false,
+            bytes: None,
+            now: None,
+            password_used: None,
+            added: vec![],
+            last_mark: 0,
+            last_leaf: 0,
+            version: 0,
+            versions: HashMap::new(),
+            drawn: State::default(),
+            drawn_version: 0,
+            texts: HashMap::new(),
+            read_asked: vec![],
+            chosen: None,
+            found: Found::default(),
+            finding: false,
+            tool: Tool::Pick,
+            // Yellow over the text, red under it, black words, a blue pen.
+            inks: [0, 3, 5, 4],
+            pen: 2.,
+            letters_size: 14.,
             hold: None,
+            pressed: Point::default(),
+            pointer: Point::default(),
+            over: Over::Nothing,
+            lifted: None,
+            old: None,
+            placing: None,
+            pictures: HashMap::new(),
+            typing: None,
+            typed,
+            picked: vec![],
+            list: None,
+            menu: false,
+            menu_at: None,
+            panel: None,
+            ask: None,
+            after: None,
+            signing,
+            printing,
             number,
+            search,
             password,
             locked: None,
             failed: false,
@@ -180,190 +361,6 @@ impl Pdfs {
             this.open(p, window, cx);
         }
         this
-    }
-
-    fn open(&mut self, path: PathBuf, window: &mut Window, cx: &mut Context<Self>) {
-        self.keep_place();
-        if let Some(d) = self.desk.take() {
-            d.close();
-        }
-        let path = std::path::absolute(&path).unwrap_or(path);
-        self.round += 1;
-        let (round, a) = (self.round, self.answers.clone());
-        self.desk = Some(pages::open(path.clone(), move |s| a.send((round, s)).is_ok()));
-        let old = self.sharp.drain().map(|s| s.1.1).chain(self.small.drain().map(|s| s.1)).collect();
-        drop_later(old, cx);
-        self.start = util::reg_u32(HKEY_CURRENT_USER, PLACES, &path.to_string_lossy()).map(|p| p as usize);
-        self.sizes.clear();
-        self.asked.clear();
-        self.column = Column::default();
-        (self.x, self.y, self.fit, self.locked, self.failed) = (0., 0., Fit::Width, None, false);
-        window.set_window_title(&format!("{} · {TITLE}", name(&path)));
-        self.path = Some(path);
-        cx.notify();
-    }
-
-    fn keep_place(&self) {
-        let Some(p) = self.path.as_ref().filter(|_| !self.sizes.is_empty()) else { return };
-        let p = p.to_string_lossy();
-        if self.page() > 0 {
-            let _ = util::reg_set_u32(HKEY_CURRENT_USER, PLACES, &p, self.page() as u32);
-        } else if util::reg_u32(HKEY_CURRENT_USER, PLACES, &p).is_some() {
-            util::reg_delete(HKEY_CURRENT_USER, PLACES, &p);
-        }
-    }
-
-    fn answer(&mut self, s: Said, window: &mut Window, cx: &mut Context<Self>) {
-        match s {
-            Said::Open(sizes) => {
-                self.sizes = sizes;
-                self.locked = None;
-                self.password.update(cx, |p, cx| p.set_text("", cx));
-                self.focus.focus(window, cx);
-                self.seen = (0., 0.);
-                self.lay(cx);
-                if let Some(p) = self.start.take() {
-                    self.go(p, cx);
-                }
-            }
-            Said::Locked(wrong) => {
-                self.locked = Some(wrong);
-                self.password.focus_handle(cx).focus(window, cx);
-            }
-            Said::Failed => self.failed = true,
-            Said::Page((i, w), Some(p)) => {
-                let old = if w == SMALL { self.small.insert(i, p) } else { self.sharp.insert(i, (w, p)).map(|s| s.1) };
-                drop_later(old.into_iter().collect(), cx);
-            }
-            Said::Page(_, None) => {}
-        }
-    }
-
-    fn unlock(&mut self, _: &mut Window, cx: &mut Context<Self>) {
-        let p = self.password.read(cx).text().to_owned();
-        if let Some(d) = self.desk.as_ref().filter(|_| !p.is_empty()) {
-            d.unlock(p);
-            self.password.update(cx, |p, cx| p.set_text("", cx));
-        }
-    }
-
-    fn view(&self) -> (f32, f32) {
-        let r = self.room.get().size;
-        (f32::from(r.width).max(50.), f32::from(r.height).max(50.))
-    }
-    /// The page looked at: the one a third of the way down.
-    fn page(&self) -> usize {
-        self.column.at(self.y + self.view().1 / 3.)
-    }
-
-    fn hold_in(&mut self) {
-        let (w, h) = self.view();
-        self.x = self.x.clamp(0., (self.column.width - w).max(0.));
-        self.y = self.y.clamp(0., (self.column.height - h).max(0.));
-    }
-
-    /// Lays the pages for the room there is, keeping the place in the text.
-    fn lay(&mut self, cx: &mut Context<Self>) {
-        let (w, h) = self.view();
-        let zoom = match self.fit {
-            Fit::Free => self.zoom,
-            Fit::Width => {
-                let widest = self.sizes.iter().map(|s| s.0).fold(1., f32::max);
-                ((w - GAP * 2. - 10.) / widest).clamp(0.1, 2.)
-            }
-            Fit::Page => {
-                let s = self.sizes.get(self.page()).copied().unwrap_or((794., 1123.));
-                ((w - GAP * 2. - 10.) / s.0).min((h - GAP * 2.) / s.1).clamp(0.05, 5.)
-            }
-        };
-        self.zoom_at(zoom, (w / 2., 0.), cx);
-        self.seen = (w, h);
-    }
-
-    /// Another zoom, with the paper under `at` staying there.
-    fn zoom_at(&mut self, zoom: f32, at: (f32, f32), cx: &mut Context<Self>) {
-        let (w, _) = self.view();
-        let i = self.column.at(self.y + at.1);
-        let old = self.column.pages.get(i).copied();
-        let left = |c: &Column, x: f32, pw: f32| if c.width <= w { (w - pw) / 2. } else { (c.width - pw) / 2. - x };
-        // Where on the page the point is, as a part of it.
-        let part = old.map(|(top, pw, ph)| ((at.0 - left(&self.column, self.x, pw)) / pw, (self.y + at.1 - top) / ph));
-        self.zoom = zoom;
-        self.column = Column::new(&self.sizes, zoom);
-        if let (Some((px_, py)), Some(&(top, pw, ph))) = (part, self.column.pages.get(i)) {
-            self.y = top + py * ph - at.1;
-            self.x = if self.column.width <= w { 0. } else { (self.column.width - pw) / 2. + px_ * pw - at.0 };
-        }
-        self.hold_in();
-        self.zoomed += 1;
-        let turn = self.zoomed;
-        cx.spawn(async move |this, cx| {
-            cx.background_executor().timer(REST).await;
-            let _ = this.update(cx, |this, cx| {
-                if this.zoomed == turn {
-                    this.zoomed = 0;
-                    cx.notify();
-                }
-            });
-        })
-        .detach();
-        cx.notify();
-    }
-
-    fn zoom_by(&mut self, k: f32, at: Option<Point<Pixels>>, cx: &mut Context<Self>) {
-        if self.sizes.is_empty() {
-            return;
-        }
-        let (w, h) = self.view();
-        let at = at.map_or((w / 2., h / 2.), |p| (f32::from(p.x - self.room.get().left()), f32::from(p.y - self.room.get().top())));
-        self.fit = Fit::Free;
-        self.zoom_at((self.zoom * k).clamp(0.1, 5.), at, cx);
-    }
-    fn set_fit(&mut self, fit: Fit, cx: &mut Context<Self>) {
-        let page = self.page();
-        self.fit = fit;
-        self.lay(cx);
-        if fit == Fit::Page {
-            self.go(page, cx);
-        }
-    }
-
-    fn go(&mut self, page: usize, cx: &mut Context<Self>) {
-        if let Some(p) = self.column.pages.get(page.min(self.column.pages.len().saturating_sub(1))) {
-            self.y = p.0 - GAP;
-            self.hold_in();
-            cx.notify();
-        }
-    }
-    fn scroll(&mut self, dx: f32, dy: f32, cx: &mut Context<Self>) {
-        self.x += dx;
-        self.y += dy;
-        self.hold_in();
-        cx.notify();
-    }
-
-    /// Asks for the pages in view as sharp as the screen, then their neighbours and the small ones.
-    fn fetch(&mut self, scale: f32, cx: &mut Context<Self>) {
-        let Some(desk) = self.desk.clone().filter(|_| !self.sizes.is_empty()) else { return };
-        let (_, h) = self.view();
-        let seen = self.column.between(self.y, self.y + h);
-        let wide = |i: usize| ((self.column.pages[i].1 * scale).round() as u32).max(1);
-        let near = seen.start.saturating_sub(2)..(seen.end + 2).min(self.sizes.len());
-        let mut list: Vec<Want> = vec![];
-        if self.zoomed == 0 {
-            list.extend(seen.clone().chain(near.clone().filter(|i| !seen.contains(i))).map(|i| (i, wide(i))).filter(|(i, w)| self.sharp.get(i).is_none_or(|s| s.0 != *w)));
-        }
-        if self.list {
-            let (a, b) = self.small_wanted.get();
-            list.extend((a..b.min(self.sizes.len())).filter(|i| !self.small.contains_key(i)).map(|i| (i, SMALL)));
-        }
-        let gone: Vec<usize> = self.sharp.keys().filter(|i| !near.contains(i)).copied().collect();
-        let gone = gone.into_iter().filter_map(|i| self.sharp.remove(&i)).map(|s| s.1).collect();
-        drop_later(gone, cx);
-        if list != self.asked {
-            self.asked.clone_from(&list);
-            desk.want(list);
-        }
     }
 
     fn say(&mut self, text: impl Into<SharedString>, cx: &mut Context<Self>) {
@@ -384,9 +381,9 @@ impl Pdfs {
     }
 
     fn choose(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        let asked = cx.prompt_for_paths(PathPromptOptions { files: true, directories: false, multiple: false, prompt: Some("Deschide".into()) });
+        let asked = comun::files::open(Files { title: t("Alege un PDF").into(), kinds: PDFS, dir: self.path.as_ref().and_then(|p| p.parent()).map(Path::to_path_buf), ..Files::default() }, window, cx);
         cx.spawn_in(window, async move |this, cx| {
-            if let Ok(Ok(Some(paths))) = asked.await
+            if let Some(paths) = asked.await
                 && let Some(p) = paths.into_iter().next()
             {
                 let _ = this.update_in(cx, |this, window, cx| this.open(p, window, cx));
@@ -395,24 +392,91 @@ impl Pdfs {
         .detach();
     }
 
-    /// Edge prints, searches and copies text, which the reader of Windows cannot.
-    fn in_edge(&mut self, cx: &mut Context<Self>) {
-        if let Some(p) = &self.path
-            && !util::run("msedge.exe", &format!("\"{}\"", p.display()), false)
-        {
-            self.say("N-am putut deschide Edge.", cx);
+    fn start_finding(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if self.sizes.is_empty() {
+            return;
         }
+        self.finding = true;
+        // What is chosen is most likely what is looked for.
+        let chosen = self.chosen_text();
+        if !chosen.is_empty() && chosen.len() < 80 && !chosen.contains('\n') {
+            self.search.update(cx, |s, cx| s.set_text(chosen, cx));
+        }
+        self.search.update(cx, |s, cx| s.select_all_text(cx));
+        self.search.focus_handle(cx).focus(window, cx);
+        self.look_for(cx);
+    }
+    fn end_finding(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.finding = false;
+        self.found = Found::default();
+        self.focus.focus(window, cx);
+        cx.notify();
+    }
+
+    fn show_side(&mut self, side: Side, cx: &mut Context<Self>) {
+        self.side = if self.side == side { Side::None } else { side };
+        self.listed = None;
+        cx.notify();
+    }
+
+    fn escape(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if self.panel.take().is_some() || self.ask.take().is_some() || self.list.take().is_some() || std::mem::take(&mut self.menu) {
+            self.after = None;
+        } else if self.tool != Tool::Pick {
+            self.tool = Tool::Pick;
+            self.placing = None;
+        } else if self.lifted.is_some() || self.old.is_some() {
+            self.lift(None, cx);
+        } else if self.chosen.is_some() {
+            self.chosen = None;
+        } else if self.stop_printing() {
+        } else if self.finding {
+            self.end_finding(window, cx);
+        } else if window.is_fullscreen() {
+            window.toggle_fullscreen();
+        }
+        cx.notify();
     }
 
     fn key(&mut self, e: &KeyDownEvent, window: &mut Window, cx: &mut Context<Self>) {
+        let (key, m) = (e.keystroke.key.as_str(), e.keystroke.modifiers);
+        let open = !self.sizes.is_empty();
+        // These work from inside the boxes as well.
+        match key {
+            "s" if m.control && m.shift && open => return self.save_as("", Job::Save, window, cx),
+            "s" if m.control && open => return self.save(window, cx),
+            "f" if m.control && open => return self.start_finding(window, cx),
+            "f3" if open => return self.step_hit(m.shift, cx),
+            "p" if m.control && open => return self.start_printing(window, cx),
+            _ => {}
+        }
+        if self.panel.is_some() || self.ask.is_some() {
+            if key == "escape" {
+                self.escape(window, cx);
+                self.focus.focus(window, cx);
+            }
+            return;
+        }
+        if key == "tab" && self.typing.is_some() {
+            cx.stop_propagation();
+            return self.next_field(m.shift, window, cx);
+        }
         if !self.focus.is_focused(window) {
             return;
         }
-        let (key, m) = (e.keystroke.key.as_str(), e.keystroke.modifiers);
         let h = self.view().1;
+        let wide = self.column.width > self.view().0;
         match key {
             "o" if m.control => self.choose(window, cx),
-            "p" | "f" if m.control => self.in_edge(cx),
+            "z" if m.control && m.shift => self.undo(true, cx),
+            "z" if m.control => self.undo(false, cx),
+            "y" if m.control => self.undo(true, cx),
+            "c" if m.control => self.copy(cx),
+            "a" if m.control && self.side == Side::Pages && !self.picked.is_empty() => {
+                self.picked = self.state.leaves.iter().map(|l| l.id).collect();
+                cx.notify();
+            }
+            "a" if m.control => self.choose_page(cx),
             "+" | "=" if m.control => self.zoom_by(1.2, None, cx),
             "-" if m.control => self.zoom_by(1. / 1.2, None, cx),
             "0" if m.control => self.set_fit(Fit::Width, cx),
@@ -421,10 +485,17 @@ impl Pdfs {
                 self.number.focus_handle(cx).focus(window, cx);
             }
             _ if m.control || m.alt || m.platform => {}
+            "delete" | "backspace" if self.lifted.is_some() || self.old.is_some() => self.remove(cx),
+            "delete" if self.side == Side::Pages && !self.picked.is_empty() => self.drop_pages(cx),
+            "enter" if self.lifted.is_some() => {
+                if let Some(m) = self.lifted_mark().cloned() {
+                    self.edit_mark(&m, window, cx);
+                }
+            }
             "down" => self.scroll(0., 60., cx),
             "up" => self.scroll(0., -60., cx),
-            "right" if self.column.width > self.view().0 => self.scroll(60., 0., cx),
-            "left" if self.column.width > self.view().0 => self.scroll(-60., 0., cx),
+            "right" if wide => self.scroll(60., 0., cx),
+            "left" if wide => self.scroll(-60., 0., cx),
             "right" => self.go(self.page() + 1, cx),
             "left" => self.go(self.page().saturating_sub(1), cx),
             "space" if m.shift => self.scroll(0., -h * 0.9, cx),
@@ -433,12 +504,18 @@ impl Pdfs {
             "home" => self.go(0, cx),
             "end" => self.scroll(0., f32::MAX / 4., cx),
             "f11" => window.toggle_fullscreen(),
-            "escape" if window.is_fullscreen() => window.toggle_fullscreen(),
+            "escape" => self.escape(window, cx),
+            "v" => self.choose_tool(Tool::Pick, window, cx),
+            "h" => self.choose_tool(Tool::Strip(How::Over), window, cx),
+            "u" => self.choose_tool(Tool::Strip(How::Under), window, cx),
+            "p" => self.choose_tool(Tool::Pen, window, cx),
+            "t" => self.choose_tool(Tool::Words, window, cx),
+            "n" => self.choose_tool(Tool::Note, window, cx),
             _ => {}
         }
     }
 
-    fn tool(id: &'static str, icon: Icon, label: &'static str, cx: &mut Context<Self>, act: impl Fn(&mut Self, &mut Window, &mut Context<Self>) + 'static) -> IconButton {
+    fn tool(id: impl Into<gpui::ElementId>, icon: Icon, label: &'static str, cx: &mut Context<Self>, act: impl Fn(&mut Self, &mut Window, &mut Context<Self>) + 'static) -> IconButton {
         IconButton::new(id, icon, label).tooltip(move |_, cx| cx.new(|_| comun::Hint(label.into())).into()).on_click(cx.listener(move |this, _, window, cx| {
             this.focus.focus(window, cx);
             act(this, window, cx);
@@ -449,7 +526,7 @@ impl Pdfs {
             .id(id)
             .a11y_button(label)
             .flex_none()
-            .min_w(px(48.))
+            .min_w(px(40.))
             .px(theme::s_4())
             .py(theme::s_4())
             .flex()
@@ -464,12 +541,16 @@ impl Pdfs {
             .child(text)
             .into_any_element()
     }
+    fn line() -> gpui::Div {
+        div().flex_none().w_px().h(theme::s_16()).mx(theme::s_4()).bg(theme::line())
+    }
 
     fn top_bar(&self, window: &Window, cx: &mut Context<Self>) -> impl IntoElement + use<> {
         let title = self.path.as_ref().map_or_else(|| TITLE.to_owned(), |p| name(p));
         let ready = !self.sizes.is_empty();
         let typing = self.number.focus_handle(cx).is_focused(window);
         let page = format!("{} / {}", self.page() + 1, self.sizes.len());
+        let has_items = self.info.as_ref().is_some_and(|i| !i.items.is_empty());
         let bar = div().h(theme::h_bar()).flex_none().flex().items_center().gap(theme::s_2()).pl(theme::s_16()).pr(theme::s_8()).child(
             div()
                 .id("drag")
@@ -478,141 +559,54 @@ impl Pdfs {
                 .min_w_0()
                 .flex()
                 .items_center()
+                .gap(theme::s_8())
                 .caption_area(WindowControlArea::Drag)
-                .child(div().min_w_0().overflow_hidden().whitespace_nowrap().text_ellipsis().font_weight(theme::FW_STRONG).child(title)),
+                .child(div().min_w_0().overflow_hidden().whitespace_nowrap().text_ellipsis().font_weight(theme::FW_STRONG).child(title))
+                .when(self.dirty(), |d| d.child(div().flex_none().size(px(7.)).rounded_full().bg(theme::signal()))),
         );
         let bar = bar.when(ready, |d| {
-            d.child(if typing {
-                components::field_frame(true).w(px(72.)).child(self.number.clone()).into_any_element()
-            } else {
-                Self::word("page", page, "Mergi la o pagină (Ctrl+G)", cx, |this, window, cx| {
-                    this.number.update(cx, |n, cx| n.set_text("", cx));
-                    this.number.focus_handle(cx).focus(window, cx);
-                })
-            })
-            .child(div().flex_none().w_px().h(theme::s_16()).mx(theme::s_8()).bg(theme::line()))
-            .child(Self::word("less", "−".into(), "Mai mic (Ctrl+-)", cx, |t, _, cx| t.zoom_by(1. / 1.2, None, cx)))
-            .child(Self::word("zoom", format!("{:.0}%", self.zoom * 100.), "Pe toată lățimea (Ctrl+0)", cx, |t, _, cx| t.set_fit(Fit::Width, cx)))
-            .child(Self::word("more", "+".into(), "Mai mare (Ctrl++)", cx, |t, _, cx| t.zoom_by(1.2, None, cx)))
-            .child(Self::tool("whole", Icon::PageLine, "Pagina întreagă", cx, |t, _, cx| t.set_fit(Fit::Page, cx)))
-            .child(Self::tool("list", Icon::Sidebar, "Paginile", cx, |t, _, cx| {
-                t.list = !t.list;
-                t.listed = None;
-                cx.notify();
-            }))
-            .child(Self::tool("edge", Icon::External, "Tipărește sau caută, în Edge (Ctrl+P)", cx, |t, _, cx| t.in_edge(cx)))
-        });
-        bar.child(Self::tool("open", Icon::Folder, "Deschide (Ctrl+O)", cx, Self::choose)).child(div().flex_none().w_px().h(theme::s_16()).mx(theme::s_8()).bg(theme::line())).child(comun::caption_buttons(window))
-    }
-
-    fn side(&self, cx: &mut Context<Self>) -> impl IntoElement + use<> {
-        let e = cx.entity();
-        let wanted = Rc::clone(&self.small_wanted);
-        div().w(px(SIDE)).flex_none().h_full().border_r_1().border_color(theme::line()).child(
-            uniform_list("small", self.sizes.len(), move |range, _, cx| {
-                if wanted.replace((range.start, range.end)) != (range.start, range.end) {
-                    let e = e.clone();
-                    cx.defer(move |cx| e.update(cx, |_, cx| cx.notify()));
-                }
-                let this = e.read(cx);
-                let now = this.page();
-                range
-                    .map(|i| {
-                        let (w, h) = this.sizes[i];
-                        let k = (110. / w).min(140. / h);
-                        let go = e.clone();
-                        div()
-                            .id(("small", i))
-                            .a11y_toggle(format!("Pagina {}", i + 1), i == now)
-                            .h(px(180.))
-                            .w_full()
-                            .flex()
-                            .flex_col()
-                            .items_center()
-                            .justify_center()
-                            .gap(theme::s_4())
-                            .cursor_pointer()
-                            .on_click(move |_, _, cx| go.update(cx, |t, cx| t.go(i, cx)))
-                            .child(
-                                div()
-                                    .w(px(w * k))
-                                    .h(px(h * k))
-                                    .bg(gpui::white())
-                                    .border_2()
-                                    .border_color(if i == now { theme::signal() } else { gpui::rgba(0) })
-                                    .children(this.small.get(&i).map(|p| img(Arc::clone(p)).size_full())),
-                            )
-                            .child(theme::type_detail(div()).child(format!("{}", i + 1)))
+            d.child(Self::tool("pages", Icon::Sidebar, t("Paginile"), cx, |t, _, cx| t.show_side(Side::Pages, cx)).selected(self.side == Side::Pages))
+                .when(has_items, |d| d.child(Self::tool("items", Icon::ViewList, t("Cuprinsul"), cx, |t, _, cx| t.show_side(Side::Contents, cx)).selected(self.side == Side::Contents)))
+                .child(if typing {
+                    components::field_frame(true).w(px(72.)).child(self.number.clone()).into_any_element()
+                } else {
+                    Self::word("page", page, t("Mergi la o pagină (Ctrl+G)"), cx, |this, window, cx| {
+                        this.number.update(cx, |n, cx| n.set_text("", cx));
+                        this.number.focus_handle(cx).focus(window, cx);
                     })
-                    .collect()
-            })
-            .track_scroll(&self.list_scroll)
-            .size_full(),
-        )
-    }
-
-    fn paper(&self, scale: f32, cx: &mut Context<Self>) -> AnyElement {
-        let middle = || div().size_full().flex().flex_col().items_center().justify_center().gap(theme::s_16());
-        if self.failed {
-            return middle().child(div().text_color(theme::text_muted()).child("Nu pot citi fișierul ăsta: nu e PDF sau e stricat.")).into_any_element();
-        }
-        if let Some(wrong) = self.locked {
-            return middle()
-                .child(svg().path(Icon::Lock.path()).size(px(40.)).text_color(theme::text_subtle()))
-                .child(div().text_color(theme::text_muted()).child(if wrong { "Parola nu e bună. Mai încearcă." } else { "PDF-ul ăsta are parolă." }))
-                .child(components::field_frame(true).w(px(260.)).child(self.password.clone()))
-                .child(Button::new("unlock", "Deschide").variant(ButtonVariant::Primary).on_click(cx.listener(|this, _, window, cx| this.unlock(window, cx))))
-                .into_any_element();
-        }
-        if self.path.is_none() {
-            return middle()
-                .child(svg().path(Icon::KfDocuments.path()).size(px(64.)).text_color(theme::text_subtle()))
-                .child(div().text_color(theme::text_muted()).child("Trage aici un PDF."))
-                .child(Button::new("choose", "Alege un PDF").variant(ButtonVariant::Primary).on_click(cx.listener(|this, _, window, cx| this.choose(window, cx))))
-                .into_any_element();
-        }
-        let (w, h) = self.view();
-        let snap = |v: f32| px((v * scale).round() / scale);
-        let all = self.column.between(self.y, self.y + h).map(|i| {
-            let (top, pw, ph) = self.column.pages[i];
-            let left = if self.column.width <= w { (w - pw) / 2. } else { (self.column.width - pw) / 2. - self.x };
-            let picture = self.sharp.get(&i).map(|s| Arc::clone(&s.1)).or_else(|| self.small.get(&i).cloned());
-            div().absolute().left(snap(left)).top(snap(top - self.y)).w(snap(pw)).h(snap(ph)).bg(gpui::white()).shadow(theme::elev_2()).children(picture.map(|p| img(p).size_full().object_fit(gpui::ObjectFit::Fill)))
+                })
+                .child(Self::line())
+                .child(Self::word("less", "−".into(), t("Mai mic (Ctrl+-)"), cx, |t, _, cx| t.zoom_by(1. / 1.2, None, cx)))
+                .child(Self::word("zoom", format!("{:.0}%", self.zoom * 100.), t("Pe toată lățimea (Ctrl+0)"), cx, |t, _, cx| t.set_fit(Fit::Width, cx)))
+                .child(Self::word("more", "+".into(), t("Mai mare (Ctrl++)"), cx, |t, _, cx| t.zoom_by(1.2, None, cx)))
+                .child(Self::tool("whole", Icon::PageLine, t("Pagina întreagă"), cx, |t, _, cx| t.set_fit(Fit::Page, cx)))
+                .child(Self::line())
+                .child(Self::tool("find", Icon::Search, t("Caută (Ctrl+F)"), cx, Self::start_finding).selected(self.finding))
+                .child(Self::tool("print", Icon::Print, t("Printează (Ctrl+P)"), cx, Self::start_printing))
+                .child(Self::tool("save", Icon::Save, t("Salvează (Ctrl+S)"), cx, Self::save).disabled(!self.dirty()))
         });
-        div().relative().size_full().children(all).children(self.bar().map(|(at, len)| div().absolute().right(px(4.)).top(px(at)).w(px(5.)).h(px(len)).rounded_full().bg(gpui::rgba(0x8080_80a0)))).into_any_element()
+        bar.child(Self::tool("open", Icon::Folder, t("Deschide (Ctrl+O)"), cx, Self::choose))
+            .when(ready, |d| {
+                d.child(Self::tool("menu", Icon::More, t("Mai multe"), cx, |t, _, cx| {
+                    t.menu = !t.menu;
+                    t.menu_at = None;
+                    cx.notify();
+                }))
+            })
+            .child(Self::line())
+            .child(comun::caption_buttons(window))
     }
 
-    fn bar(&self) -> Option<(f32, f32)> {
-        let h = self.view().1;
-        let more = self.column.height - h;
-        (more > 1.).then(|| {
-            let len = (h * h / self.column.height).max(32.);
-            (self.y / more * (h - len), len)
-        })
-    }
-
-    fn press(&mut self, e: &MouseDownEvent, window: &mut Window, cx: &mut Context<Self>) {
-        self.focus.focus(window, cx);
-        let y = f32::from(e.position.y - self.room.get().top());
-        self.hold = match self.bar() {
-            Some((at, len)) if e.position.x > self.room.get().right() - px(14.) => Some(Hold::Bar(if (at..at + len).contains(&y) { y - at } else { len / 2. })),
-            _ => Some(Hold::Paper(e.position, (self.x, self.y))),
-        };
-        self.drag(e.position, cx);
-    }
-    fn drag(&mut self, at: Point<Pixels>, cx: &mut Context<Self>) {
-        match self.hold {
-            Some(Hold::Paper(from, (x, y))) => {
-                (self.x, self.y) = (x - f32::from(at.x - from.x), y - f32::from(at.y - from.y));
-            }
-            Some(Hold::Bar(grab)) => {
-                let (h, Some((_, len))) = (self.view().1, self.bar()) else { return };
-                self.y = (f32::from(at.y - self.room.get().top()) - grab) / (h - len).max(1.) * (self.column.height - h);
-            }
-            None => return,
+    fn wheel(&mut self, e: &ScrollEvent, _: &mut Window, cx: &mut Context<Self>) {
+        let by = e.delta.pixel_delta(px(33.));
+        let (dx, dy) = (f32::from(by.x), f32::from(by.y));
+        if e.modifiers.control {
+            self.zoom_by(if dy > 0. { 1.12 } else { 1. / 1.12 }, Some(e.position), cx);
+        } else if e.modifiers.shift && dx == 0. {
+            self.scroll(-dy, 0., cx);
+        } else {
+            self.scroll(-dx, -dy, cx);
         }
-        self.hold_in();
-        cx.notify();
     }
 }
 
@@ -623,16 +617,24 @@ impl Render for Pdfs {
             self.lay(cx);
         }
         let page = self.page();
-        if self.list && !self.sizes.is_empty() && self.listed != Some(page) {
+        if self.side == Side::Pages && !self.sizes.is_empty() && self.listed != Some(page) {
             self.listed = Some(page);
-            self.list_scroll.scroll_to_item(page, gpui::ScrollStrategy::Center);
+            self.list_scroll.scroll_to_item(page, gpui::ScrollStrategy::Nearest);
         }
         self.fetch(window.scale_factor(), cx);
         let full = window.is_fullscreen();
-        let paper = self.paper(window.scale_factor(), cx);
-        let side = (self.list && !full && !self.sizes.is_empty()).then(|| self.side(cx).into_any_element());
+        let ready = !self.sizes.is_empty();
+        let paper = self.paper(window, cx);
+        let side = (!full && ready)
+            .then(|| match self.side {
+                Side::None => None,
+                Side::Pages => Some(self.pages_side(cx)),
+                Side::Contents => Some(self.contents_side(cx)),
+            })
+            .flatten();
         let (room, e) = (Rc::clone(&self.room), cx.entity());
         let held = self.hold.is_some();
+        let cursor = self.cursor();
         div()
             .id("root")
             .size_full()
@@ -662,75 +664,83 @@ impl Render for Pdfs {
                     .children(side)
                     .child(
                         div()
-                            .id("paper")
                             .relative()
                             .flex_1()
                             .min_w_0()
                             .h_full()
                             .overflow_hidden()
-                            .when(!self.sizes.is_empty(), |d| {
-                                d.on_mouse_down(MouseButton::Left, cx.listener(Self::press)).on_scroll(cx.listener(|this, e: &ScrollEvent, _, cx| {
-                                    let by = e.delta.pixel_delta(px(33.));
-                                    let (dx, dy) = (f32::from(by.x), f32::from(by.y));
-                                    if e.modifiers.control {
-                                        this.zoom_by(if dy > 0. { 1.12 } else { 1. / 1.12 }, Some(e.position), cx);
-                                    } else if e.modifiers.shift && dx == 0. {
-                                        this.scroll(-dy, 0., cx);
-                                    } else {
-                                        this.scroll(-dx, -dy, cx);
-                                    }
-                                }))
-                            })
                             .child(
-                                canvas(
-                                    {
-                                        let e = e.clone();
-                                        move |b, _, cx| {
-                                            if room.replace(b).size != b.size {
-                                                cx.defer(move |cx| e.update(cx, |_, cx| cx.notify()));
-                                            }
-                                        }
-                                    },
-                                    move |_, (), window, _| {
-                                        if !held {
-                                            return;
-                                        }
-                                        let end = e.clone();
-                                        window.on_mouse_event(move |m: &MouseMoveEvent, phase, _, cx| {
-                                            if phase == gpui::DispatchPhase::Capture {
-                                                e.update(cx, |this, cx| this.drag(m.position, cx));
-                                            }
-                                        });
-                                        window.on_mouse_event(move |_: &MouseUpEvent, phase, _, cx| {
-                                            if phase == gpui::DispatchPhase::Capture {
-                                                end.update(cx, |this, cx| {
-                                                    this.hold = None;
+                                div()
+                                    .id("paper")
+                                    .size_full()
+                                    .relative()
+                                    .overflow_hidden()
+                                    .when(ready, |d| {
+                                        d.cursor(cursor)
+                                            .on_mouse_down(MouseButton::Left, cx.listener(Self::press))
+                                            .on_mouse_down(
+                                                MouseButton::Right,
+                                                cx.listener(|this, e: &MouseDownEvent, window, cx| {
+                                                    this.end_typing(window, cx);
+                                                    (this.menu, this.menu_at, this.list) = (true, Some(e.position), None);
                                                     cx.notify();
+                                                }),
+                                            )
+                                            .on_mouse_move(cx.listener(|this, e: &MouseMoveEvent, _, cx| this.hover(e, cx)))
+                                            .on_scroll(cx.listener(Self::wheel))
+                                    })
+                                    .child(
+                                        canvas(
+                                            {
+                                                let e = e.clone();
+                                                move |b, _, cx| {
+                                                    if room.replace(b).size != b.size {
+                                                        cx.defer(move |cx| e.update(cx, |_, cx| cx.notify()));
+                                                    }
+                                                }
+                                            },
+                                            move |_, (), window, _| {
+                                                if !held {
+                                                    return;
+                                                }
+                                                let end = e.clone();
+                                                window.on_mouse_event(move |m: &MouseMoveEvent, phase, _, cx| {
+                                                    if phase == gpui::DispatchPhase::Capture {
+                                                        e.update(cx, |this, cx| this.drag(m.position, cx));
+                                                    }
                                                 });
-                                            }
-                                        });
-                                    },
-                                )
-                                .absolute()
-                                .inset_0(),
+                                                window.on_mouse_event(move |m: &MouseUpEvent, phase, window, cx| {
+                                                    if phase == gpui::DispatchPhase::Capture {
+                                                        end.update(cx, |this, cx| this.release(m.position, window, cx));
+                                                    }
+                                                });
+                                            },
+                                        )
+                                        .absolute()
+                                        .inset_0(),
+                                    )
+                                    .child(paper),
                             )
-                            .child(paper),
+                            .children(ready.then(|| self.over_paper(window, cx))),
                     ),
             )
+            .children(self.menu(cx))
             .children(self.note.clone().map(|n| {
-                div().absolute().bottom(px(28.)).left_0().right_0().flex().justify_center().child(motion::appear(
+                div().absolute().bottom(px(if ready { TOOLS + 16. } else { 28. })).left_0().right_0().flex().justify_center().child(motion::appear(
                     div().px(theme::s_16()).py(theme::s_12()).rounded(theme::r_12()).bg(theme::overlay()).shadow(theme::elev_float()).child(n),
                     ("say", self.note_at),
                     0.,
                     motion::SLIDE,
                 ))
             }))
+            .children(self.panel(window, cx))
+            .children(self.question(cx))
             .children(chrome::resize_frame(window))
     }
 }
 
 fn main() {
-    let me = comun::install::Program { id: ID, title: TITLE, was: &["Fila - PDF", "Fila", "PDF-urile mele"], folder: "PdfurileMele", file: "pdfuri.exe", about: "Citește PDF-uri", opens: Some(comun::install::Opens { kind: "PDF", extensions: &["pdf"] }) };
+    let me = comun::install::Program { id: ID, title: TITLE, was: &["Fila - PDF", "Fila", "PDF-urile mele"], folder: "PdfurileMele", file: "pdfuri.exe", about: "Citește, semnează și printează PDF-uri", opens: Some(comun::install::Opens { kind: "PDF", extensions: &["pdf"] }) };
     if me.started_for_setup() {
         return;
     }
@@ -739,7 +749,7 @@ fn main() {
         text_input::bind_keys(cx);
         components::dialog::bind_keys(cx);
         motion::set_system_setting(util::system_look().animations);
-        let opened = cx.open_window(comun::options(TITLE, ID, size(px(1080.), px(900.)), size(px(620.), px(420.)), cx), |window, cx| {
+        let opened = cx.open_window(comun::options(TITLE, ID, size(px(1120.), px(920.)), size(px(700.), px(460.)), cx), |window, cx| {
             comun::apply_look(window);
             cx.new(|cx| Pdfs::new(open, window, cx))
         });

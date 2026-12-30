@@ -1,4 +1,11 @@
-//! What each page shows.
+//! What each page shows. The larger ones are in `pages/`.
+
+pub mod net;
+pub mod rest;
+pub mod screens;
+pub mod sound;
+pub mod time;
+pub mod updates;
 
 use std::cell::Cell;
 use std::rc::Rc;
@@ -9,8 +16,10 @@ use arke_ui::components::{self, Button, Card, IconButton, IconButtonSize, Segmen
 use arke_ui::keynav::KeyStop as _;
 use arke_ui::slider::slider;
 use arke_ui::theme;
+use comun::lang::{self, romanian};
+use comun::{f, t};
 use gpui::{AnyElement, App, Context, Focusable as _, SharedString, Window, div, img, prelude::*, px, svg};
-use smooth_platform::{audio, net, power, util};
+use smooth_platform::{audio, power, util};
 
 use crate::{Ask, Msg, Page, Settings, calc, more, names, win};
 
@@ -24,37 +33,20 @@ pub struct Link {
     pub target: &'static str,
 }
 
-const fn link(name: &'static str, about: &'static str, words: &'static str, icon: Icon, target: &'static str) -> Link {
+fn link(name: &'static str, about: &'static str, words: &'static str, icon: Icon, target: &'static str) -> Link {
     Link { name, about, words, icon, target }
 }
 
-const LINKS: [(&str, &[Link]); 3] = [
-    (
-        "Siguranță",
-        &[
-            link("Actualizări Windows", "Ce urmează să se instaleze", "update", Icon::Update, "ms-settings:windowsupdate"),
-            link("Antivirus", "Securitatea Windows", "virus defender firewall", Icon::Lock, "windowsdefender:"),
-            link("Contul și parola", "Cum intri în calculator", "pin user login", Icon::KfUser, "ms-settings:signinoptions"),
-        ],
-    ),
-    (
-        "Aparate",
-        &[
-            link("Adaugă o imprimantă", "O caută Windows-ul", "printer scanner", Icon::PageLine, "ms-settings:printers"),
-            link("Tastatură și limbă", "Limbi de scris", "romana diacritice layout", Icon::Font, "ms-settings:regionlanguage"),
-            link("Așezarea ecranelor", "Mărimea textului, ordinea lor", "monitor scalare", Icon::Dimensions, "ms-settings:display"),
-        ],
-    ),
-    (
-        "Restul",
-        &[
-            link("Cu ce se deschid fișierele", "Programul principal pentru poze, filme, PDF", "implicit default", Icon::OpenWith, "ms-settings:defaultapps"),
-            link("Data și ora", "Fusul orar și ceasul", "ceas", Icon::Clock, "ms-settings:dateandtime"),
-            link("Lumină de noapte", "Culori mai calde seara", "night light albastru", Icon::Sun, "ms-settings:nightlight"),
-            link("Toate setările Windows", "Fereastra veche", "", Icon::Settings, "ms-settings:"),
-        ],
-    ),
-];
+/// What stays with Windows, and why, is said over the list.
+fn links() -> [Link; 5] {
+    [
+        link(t("Contul și parola"), t("Cum intri în calculator"), "pin user login password sign in", Icon::KfUser, "ms-settings:signinoptions"),
+        link(t("Schimbă programul principal"), t("Pentru poze, filme, PDF, internet"), "implicit default browser", Icon::OpenWith, "ms-settings:defaultapps"),
+        link(t("Antivirus și firewall"), t("Securitatea Windows"), "virus defender security", Icon::Lock, "windowsdefender:"),
+        link(t("Adaugă o imprimantă"), t("O caută și îi pune driverul Windows"), "printer scanner", Icon::PageLine, "ms-settings:printers"),
+        link(t("Toate setările Windows"), t("Pentru ce e rar"), "", Icon::Settings, "ms-settings:"),
+    ]
+}
 
 /// Something the search found.
 pub enum Hit {
@@ -86,11 +78,11 @@ pub fn hits(query: &str) -> Vec<Hit> {
         q.split_whitespace().all(|w| all.contains(w))
     };
     let pages = Page::ALL.into_iter().filter(|p| has(&[p.name(), p.words()])).map(Hit::Page);
-    let links = LINKS.iter().flat_map(|g| g.1).filter(|l| has(&[l.name, l.about, l.words])).map(|l| Hit::Windows(*l));
+    let links = links().into_iter().filter(|l| has(&[l.name, l.about, l.words])).map(Hit::Windows);
     pages.chain(links).collect()
 }
 
-/// "3,4 GB", "512 MB".
+/// "3,4 GB", "512 MB"; "3.4 GB" in English.
 pub fn amount(bytes: u64) -> String {
     #[expect(clippy::cast_precision_loss, reason = "shown with one decimal")]
     let b = bytes as f64;
@@ -102,7 +94,12 @@ pub fn amount(bytes: u64) -> String {
         return format!("{:.0} MB", b / 1024f64.powi(2));
     };
     let s = if v >= 100. { format!("{v:.0}") } else { format!("{v:.1}") };
-    format!("{} {unit}", s.trim_end_matches(".0").replace('.', ","))
+    format!("{} {unit}", decimals(s.trim_end_matches(".0")))
+}
+
+/// With a comma in Romanian.
+fn decimals(s: &str) -> String {
+    if romanian() { s.replace('.', ",") } else { s.to_owned() }
 }
 
 fn percent(v: f32) -> String {
@@ -160,11 +157,11 @@ fn output(name: &str, headphones: bool) -> (String, &'static str, Icon) {
     let lower = name.to_lowercase();
     if device.contains("High Definition Audio") && first.split_once(" - ").is_some_and(|(n, _)| n.parse::<u8>().is_ok()) {
         let screen = first.split_once(" - ").map_or(first, |s| s.1);
-        return (screen.to_owned(), "Boxele ecranului", Icon::Monitor);
+        return (screen.to_owned(), t("Boxele ecranului"), Icon::Monitor);
     }
     let ears = headphones || ["headphone", "headset", "earphone", "blackshark", "airpods", "buds"].iter().any(|w| lower.contains(w));
     let shown = if matches!(first, "Speakers" | "Headphones" | "Headset Earphone") && !device.is_empty() { device } else { first };
-    if ears { (shown.to_owned(), "Căști", Icon::Headphones) } else { (shown.to_owned(), "Boxe", Icon::Volume) }
+    if ears { (shown.to_owned(), t("Căști"), Icon::Headphones) } else { (shown.to_owned(), t("Boxe"), Icon::Volume) }
 }
 
 /// One of a few choices next to each other.
@@ -213,7 +210,10 @@ impl Settings {
             Page::Screens => self.screens(cx),
             Page::Net => self.network(cx),
             Page::Look => self.looks(cx),
-            Page::Hands => self.by_hand(cx),
+            Page::Hands => self.by_hand(window, cx),
+            Page::Time => self.timing(window, cx),
+            Page::Updates => self.updating(cx),
+            Page::About => self.about(cx),
             Page::Notes => self.notifying(cx),
             Page::Senses => self.sensing(cx),
             Page::Printers => self.printing(cx),
@@ -222,7 +222,7 @@ impl Settings {
             Page::Space => self.space(cx),
             Page::Power => self.energy(cx),
             Page::Calc => self.calculator(window, cx),
-            Page::More => LINKS.iter().map(|(title, links)| Card::new().title(*title).children(links.iter().map(|l| self.windows_row(*l, cx))).into_any_element()).collect(),
+            Page::More => self.others(cx),
         }
     }
 
@@ -241,7 +241,7 @@ impl Settings {
     pub(crate) fn found(&self, query: &str, cx: &mut Context<Self>) -> Vec<AnyElement> {
         let hits = hits(query);
         if hits.is_empty() {
-            return vec![Card::new().child(quiet("Nimic cu numele ăsta. Încearcă alt cuvânt.")).into_any_element()];
+            return vec![Card::new().child(quiet(t("Nimic cu numele ăsta. Încearcă alt cuvânt."))).into_any_element()];
         }
         let rows = hits.into_iter().map(|h| match h {
             Hit::Windows(l) => self.windows_row(l, cx),
@@ -272,19 +272,19 @@ impl Settings {
                 .child(theme::type_caption(div()).child(about))
                 .child(div().pt(theme::s_4()).children(used.map(bar)))
         };
-        let speed = |v: f64| format!("{:.1} MB/s", v / 1024. / 1024.).replace('.', ",");
+        let speed = |v: f64| decimals(&format!("{:.1} MB/s", v / 1024. / 1024.));
         let feel = match s.cpu {
-            c if c < 0.4 => "Se mișcă lejer",
-            c if c < 0.8 => "Are de lucru",
-            _ => "Trage tare",
+            c if c < 0.4 => t("Se mișcă lejer"),
+            c if c < 0.8 => t("Are de lucru"),
+            _ => t("Trage tare"),
         };
         let tiles = div()
             .pt(theme::s_8())
             .flex()
             .gap(theme::s_12())
-            .child(tile("Procesor", if ready { percent(s.cpu) } else { "…".into() }, if ready { feel.into() } else { String::new() }, Some(s.cpu)))
-            .child(tile("Memorie", if ready { percent(memory) } else { "…".into() }, if ready { format!("{} din {}", amount(s.mem_used), amount(s.mem_total)) } else { String::new() }, Some(memory)))
-            .child(tile("Internet", speed(s.down), format!("primește; trimite {}", speed(s.up)), None));
+            .child(tile(t("Procesor"), if ready { percent(s.cpu) } else { "…".into() }, if ready { feel.into() } else { String::new() }, Some(s.cpu)))
+            .child(tile(t("Memorie"), if ready { percent(memory) } else { "…".into() }, if ready { f("{} din {}", &[&amount(s.mem_used), &amount(s.mem_total)]) } else { String::new() }, Some(memory)))
+            .child(tile("Internet", speed(s.down), f("primește; trimite {}", &[&speed(s.up)]), None));
 
         let order = |id: &'static str, name: &'static str, memory: bool| {
             segment(div().id(id).a11y_toggle(name, self.by_memory == memory).h(theme::h_ctl_sm()).px(theme::s_12()).flex().items_center().cursor_pointer(), self.by_memory == memory, theme::text_muted())
@@ -301,8 +301,8 @@ impl Settings {
             .flex()
             .items_center()
             .justify_between()
-            .child(theme::type_page_section(div()).child("Cine mănâncă cel mai mult"))
-            .child(Segmented::new().child(order("by-memory", "Memorie", true)).child(order("by-cpu", "Procesor", false)));
+            .child(theme::type_page_section(div()).child(t("Cine mănâncă cel mai mult")))
+            .child(Segmented::new().child(order("by-memory", t("Memorie"), true)).child(order("by-cpu", t("Procesor"), false)));
 
         let rows: Vec<AnyElement> = self
             .working
@@ -313,7 +313,7 @@ impl Settings {
                 let end: AnyElement = if w.kept {
                     div().w(theme::h_ctl_sm()).into_any_element()
                 } else {
-                    IconButton::new(("end", i), Icon::Close, format!("Închide {}", w.name))
+                    IconButton::new(("end", i), Icon::Close, f("Închide {}", &[&w.name]))
                         .size(IconButtonSize::Medium)
                         .quiet()
                         .danger(true)
@@ -328,20 +328,22 @@ impl Settings {
                 row(self.program_icon(&w.exe), w.name.clone(), w.about.clone(), numbers).into_any_element()
             })
             .collect();
-        let list = if rows.is_empty() { Card::new().child(quiet("Mă uit…")) } else { Card::new().children(rows) };
+        let list = if rows.is_empty() { Card::new().child(quiet(t("Mă uit…"))) } else { Card::new().children(rows) };
         vec![tiles.into_any_element(), head.into_any_element(), list.into_any_element()]
     }
 
     fn sounds(&self, cx: &mut Context<Self>) -> Vec<AnyElement> {
         let s = &self.sound;
         if s.device.is_empty() && s.devices.is_empty() {
-            return vec![Card::new().mt(theme::s_8()).child(quiet("Nu văd boxe sau căști legate la calculator.")).into_any_element()];
+            let mut out = vec![Card::new().mt(theme::s_8()).child(quiet(t("Nu văd boxe sau căști legate la calculator."))).into_any_element()];
+            out.extend(self.hearing(cx));
+            return out;
         }
         let mute = |id: SharedString, muted: bool, say: &'static str| IconButton::new(id, if muted { Icon::VolumeMuted } else { Icon::Volume }, say).size(IconButtonSize::Medium).quiet().key_stop();
         let all = row(
             glyph(Icon::Volume),
-            "Volumul general",
-            if s.muted { "E pe mut" } else { "" },
+            t("Volumul general"),
+            if s.muted { t("E pe mut") } else { "" },
             div()
                 .flex()
                 .items_center()
@@ -351,7 +353,7 @@ impl Settings {
                     let _ = this.sound_tx.send(audio::Cmd::Volume(v));
                 }))
                 .child(number(percent(s.volume)).w(theme::scaled_px(48.)))
-                .child(mute("mute".into(), s.muted, "Pune sau scoate de pe mut").on_click(cx.listener(|this, _, _, _| {
+                .child(mute("mute".into(), s.muted, t("Pune sau scoate de pe mut")).on_click(cx.listener(|this, _, _, _| {
                     let _ = this.sound_tx.send(audio::Cmd::ToggleMute);
                 }))),
         );
@@ -367,7 +369,7 @@ impl Settings {
             .iter()
             .enumerate()
             .map(|(i, p)| {
-                let name = if p.exe.is_empty() { "Sunetele Windows".to_owned() } else { names::plain(&p.exe).map_or_else(|| win::about(&p.exe).unwrap_or_else(|| util::file_stem(&p.exe)), |n| n.0.to_owned()) };
+                let name = if p.exe.is_empty() { t("Sunetele Windows").to_owned() } else { names::plain(&p.exe).map_or_else(|| win::about(&p.exe).unwrap_or_else(|| util::file_stem(&p.exe)), |n| n.0.to_owned()) };
                 let icon = if p.exe.is_empty() { glyph(Icon::Settings) } else { self.program_icon(&p.exe) };
                 let (exe, toggled, muted) = (p.exe.clone(), p.exe.clone(), p.muted);
                 let control = div()
@@ -381,138 +383,17 @@ impl Settings {
                         let _ = this.sound_tx.send(audio::Cmd::Session(exe.clone(), v));
                     }))
                     .child(number(percent(p.volume)).w(theme::scaled_px(48.)))
-                    .child(mute(format!("mute{i}").into(), muted, "Pune sau scoate programul de pe mut").on_click(cx.listener(move |this, _, _, _| {
+                    .child(mute(format!("mute{i}").into(), muted, t("Pune sau scoate programul de pe mut")).on_click(cx.listener(move |this, _, _, _| {
                         let _ = this.sound_tx.send(audio::Cmd::SessionMute(toggled.clone(), !muted));
                     })));
-                row(icon, name, if p.playing { "Se aude acum" } else { "" }, control).into_any_element()
+                row(icon, name, if p.playing { t("Se aude acum") } else { "" }, control).into_any_element()
             })
             .collect();
-        let mut out = vec![Card::new().mt(theme::s_8()).child(all).into_any_element(), Card::new().title("Unde se aude").children(outputs).into_any_element()];
+        let mut out = vec![Card::new().mt(theme::s_8()).child(all).into_any_element(), Card::new().title(t("Unde se aude")).children(outputs).into_any_element()];
         if !sessions.is_empty() {
-            out.push(Card::new().title("Fiecare program").children(sessions).into_any_element());
+            out.push(Card::new().title(t("Fiecare program")).children(sessions).into_any_element());
         }
-        out
-    }
-
-    fn screens(&self, cx: &mut Context<Self>) -> Vec<AnyElement> {
-        self.displays
-            .iter()
-            .enumerate()
-            .map(|(i, d)| {
-                let title = format!("Ecranul {}{}", i + 1, if d.primary { " (principal)" } else { "" });
-                let mut card = Card::new().title(title).child(row(glyph(Icon::Monitor), format!("{} × {}", d.w, d.h), format!("Mărimea textului: {:.0}%", d.scale * 100.), Button::new(("place", i), "Mărimea textului").key_stop().on_click(|_, _, _| {
-                    util::open("ms-settings:display");
-                })));
-                // The size it is made for, the few below it of the same shape, and the one it has.
-                let shape = |s: &(u32, u32)| d.sizes.first().is_some_and(|f| s.0.abs_diff(s.1 * f.0 / f.1) < 24);
-                let mut sizes: Vec<(u32, u32)> = d.sizes.iter().copied().filter(shape).take(4).collect();
-                if !sizes.contains(&(d.w, d.h)) {
-                    sizes.push((d.w, d.h));
-                }
-                if sizes.len() > 1 {
-                    let track = sizes.into_iter().fold(Segmented::new(), |t, s| {
-                        let (device, was, on) = (d.device.clone(), (d.w, d.h, d.hz), s == (d.w, d.h));
-                        t.child(pill(format!("size{i}-{}", s.0), format!("{} × {}", s.0, s.1), on).on_click(cx.listener(move |this, _, _, cx| {
-                            if let Some(hz) = win::rate_at(&device, s, was.2).filter(|_| !on) {
-                                this.try_rate(device.clone(), was, (s.0, s.1, hz), cx);
-                            }
-                        })))
-                    });
-                    card = card.child(row(glyph(Icon::Dimensions), "Rezoluție", "Prima e cea mai clară", track));
-                }
-                if let Some(l) = self.light.iter().find(|l| l.monitor == d.id) {
-                    let id = d.id;
-                    let control = div()
-                        .flex()
-                        .items_center()
-                        .gap(theme::s_8())
-                        .child(self.slide(&format!("light{i}"), l.level, cx, move |this, v| {
-                            if let Some(l) = this.light.iter_mut().find(|l| l.monitor == id) {
-                                l.level = v;
-                            }
-                            let _ = this.light_tx.send(power::Cmd::Set(id, v));
-                        }))
-                        .child(number(percent(l.level)).w(theme::scaled_px(48.)));
-                    card = card.child(row(glyph(Icon::Sun), "Luminozitate", "", control));
-                }
-                // Windows says 59 for the 59.94 that is sold as 60.
-                let hz_now = if d.hz % 10 == 9 && d.rates.contains(&(d.hz + 1)) { d.hz + 1 } else { d.hz };
-                // The rates people choose from; the odd ones in between (59, 119) are the same to the eye.
-                let rates: Vec<u32> = d.rates.iter().copied().filter(|r| *r >= 60 && !d.rates.contains(&(r + 1)) || *r == hz_now).collect();
-                let shown = rates.len().saturating_sub(5);
-                let rates = rates.iter().enumerate().filter(|(n, r)| *n >= shown || **r == hz_now).map(|(_, r)| *r);
-                let track = rates.fold(Segmented::new(), |t, hz| {
-                    let (device, was) = (d.device.clone(), (d.w, d.h, d.hz));
-                    t.child(
-                        segment(div().id(SharedString::from(format!("hz{i}-{hz}"))).a11y_toggle(format!("{hz} Hz"), hz == hz_now).h(theme::h_ctl_sm()).px(theme::s_12()).flex().items_center().cursor_pointer(), hz == hz_now, theme::text_muted()).child(format!("{hz}")).on_click(cx.listener(move |this, _, _, cx| {
-                            if hz != hz_now {
-                                this.try_rate(device.clone(), was, (was.0, was.1, hz), cx);
-                            }
-                        })),
-                    )
-                });
-                card.child(row(glyph(Icon::Refresh), "Cât de lin se mișcă", format!("Acum {} de imagini pe secundă (Hz)", hz_now), track)).into_any_element()
-            })
-            .collect()
-    }
-
-    fn network(&self, cx: &mut Context<Self>) -> Vec<AnyElement> {
-        let n = &self.net;
-        let state = if n.online { "Merge" } else { "Nu merge" };
-        let how = if n.wireless { "Prin Wi-Fi" } else { "Prin cablu" };
-        let name = if n.name.is_empty() { "Nicio legătură".to_owned() } else { n.name.clone() };
-        let mut first = Card::new().mt(theme::s_8()).child(row(glyph(Icon::Globe), name, if n.name.is_empty() { "" } else { how }, div().text_color(if n.online { theme::text_muted() } else { theme::danger() }).child(state)));
-        if let Some(on) = n.wifi {
-            let e = cx.entity();
-            first = first.child(row(
-                glyph(Icon::Wifi),
-                "Wi-Fi",
-                if on { "Pornit" } else { "Oprit" },
-                Switch::new("wifi", on).label("Wi-Fi").key_stop().on_toggle(move |on, _, cx| {
-                    e.update(cx, |this, _| {
-                        let _ = this.net_tx.send(net::Cmd::WifiPower(on));
-                    });
-                }),
-            ));
-            if on {
-                // The ones it has the password of; the first time, Windows asks for it.
-                for (i, w) in n.networks.iter().filter(|w| w.known || w.connected).enumerate() {
-                    let (ssid, about) = (w.ssid.clone(), if w.connected { "Legat" } else if n.failed.as_ref() == Some(&w.ssid) { "N-a mers acum" } else { "Știu parola" });
-                    let button = if w.connected {
-                        div().into_any_element()
-                    } else {
-                        Button::new(("join", i), "Leagă-te").key_stop().on_click(cx.listener(move |this, _, _, cx| {
-                            let _ = this.net_tx.send(net::Cmd::Connect(ssid.clone(), None));
-                            this.say(format!("Mă leg la {ssid}…"), cx);
-                        })).into_any_element()
-                    };
-                    first = first.child(row(glyph(Icon::Wifi), w.ssid.clone(), about, div().flex().items_center().gap(theme::s_12()).child(number(format!("{}%", w.signal))).child(button)));
-                }
-                first = first.child(row(glyph(Icon::Lock), "Alege altă rețea", "Se deschide lista Windows", Button::new("wifi-list", "Deschide").key_stop().on_click(|_, _, _| {
-                    util::open("ms-availablenetworks:");
-                })));
-            }
-        }
-        let mut out = vec![first.into_any_element()];
-        if let Some(on) = n.bluetooth {
-            let e = cx.entity();
-            let switch = Switch::new("bluetooth", on).label("Bluetooth").key_stop().on_toggle(move |on, _, cx| {
-                e.update(cx, |this, _| {
-                    let _ = this.net_tx.send(net::Cmd::BluetoothPower(on));
-                });
-            });
-            let mut card = Card::new().title("Bluetooth").child(row(glyph(Icon::Bluetooth), "Bluetooth", if on { "Pornit" } else { "Oprit" }, switch));
-            for d in &n.devices {
-                let battery = d.battery.map(|b| format!("Baterie {b}%")).unwrap_or_default();
-                card = card.child(row(glyph(Icon::Phone), d.name.clone(), battery, div().text_color(theme::text_muted()).child(if d.connected { "Legat" } else { "Nu e legat" })));
-            }
-            if on {
-                card = card.child(row(glyph(Icon::Plus), "Leagă un aparat nou", "Căști, mouse, telefon", Button::new("pair", "Adaugă").key_stop().on_click(|_, _, _| {
-                    util::open("ms-settings:bluetooth");
-                })));
-            }
-            out.push(card.into_any_element());
-        }
+        out.extend(self.hearing(cx));
         out
     }
 
@@ -536,17 +417,17 @@ impl Settings {
     fn looks(&self, cx: &mut Context<Self>) -> Vec<AnyElement> {
         let l = self.look;
         let colours = Card::new()
-            .title("Culori")
-            .child(row(glyph(Icon::Theme), "Programe întunecate", "Folderele, setările și programele care știu", self.look_switch("Programe întunecate", l.dark_apps, cx, |l, on| l.dark_apps = on)))
-            .child(row(glyph(Icon::Window), "Bara întunecată", "Bara de jos și Start", self.look_switch("Bara întunecată", l.dark_windows, cx, |l, on| l.dark_windows = on)));
+            .title(t("Culori"))
+            .child(row(glyph(Icon::Theme), t("Programe întunecate"), t("Folderele, setările și programele care știu"), self.look_switch(t("Programe întunecate"), l.dark_apps, cx, |l, on| l.dark_apps = on)))
+            .child(row(glyph(Icon::Window), t("Bara întunecată"), t("Bara de jos și Start"), self.look_switch(t("Bara întunecată"), l.dark_windows, cx, |l, on| l.dark_windows = on)));
         let effects = Card::new()
-            .title("Efecte")
-            .child(row(glyph(Icon::Density), "Efect de sticlă", "Se vede puțin prin ferestre", self.look_switch("Efect de sticlă", l.glass, cx, |l, on| l.glass = on)))
-            .child(row(glyph(Icon::Bolt), "Animații", "Ferestrele se mișcă lin când se deschid", self.look_switch("Animații", l.animations, cx, |l, on| l.animations = on)));
-        let more = Card::new().title("Imaginea de fundal").child(row(glyph(Icon::Image), "Schimbă fundalul", "Alegi o poză din calculator", Button::new("wallpaper", "Alege").key_stop().on_click(cx.listener(|_, _, window, cx| {
-            let asked = cx.prompt_for_paths(gpui::PathPromptOptions { files: true, directories: false, multiple: false, prompt: Some("Pune-l pe fundal".into()) });
+            .title(t("Efecte"))
+            .child(row(glyph(Icon::Density), t("Efect de sticlă"), t("Se vede puțin prin ferestre"), self.look_switch(t("Efect de sticlă"), l.glass, cx, |l, on| l.glass = on)))
+            .child(row(glyph(Icon::Bolt), t("Animații"), t("Ferestrele se mișcă lin când se deschid"), self.look_switch(t("Animații"), l.animations, cx, |l, on| l.animations = on)));
+        let more = Card::new().title(t("Imaginea de fundal")).child(row(glyph(Icon::Image), t("Schimbă fundalul"), t("Alegi o poză din calculator"), Button::new("wallpaper", t("Alege")).key_stop().on_click(cx.listener(|_, _, window, cx| {
+            let asked = comun::files::open(comun::files::Ask { title: comun::t("Alege o poză pentru fundal").into(), button: comun::t("Pune-l pe fundal").into(), kinds: &[("Poze", &["jpg", "jpeg", "png", "bmp", "webp", "gif", "tif", "tiff", "heic"])], ..Default::default() }, window, cx);
             cx.spawn_in(window, async move |this, cx| {
-                if let Ok(Ok(Some(paths))) = asked.await
+                if let Some(paths) = asked.await
                     && let Some(p) = paths.into_iter().next()
                 {
                     let _ = this.update(cx, |this, _| this.worker("wallpaper", move || Msg::Wallpaper(more::wallpaper(&p))));
@@ -554,7 +435,17 @@ impl Settings {
             })
             .detach();
         }))));
-        vec![colours.into_any_element(), effects.into_any_element(), more.into_any_element()]
+        let ours = lang::chosen().unwrap_or_else(romanian);
+        let languages = [("Română", true), ("English", false)].into_iter().fold(Segmented::new(), |all, (name, ro)| {
+            all.child(pill(name, name, ours == ro).on_click(cx.listener(move |this, _, _, cx| {
+                if !lang::choose(ro) {
+                    this.say(t("Windows nu m-a lăsat să schimb asta."), cx);
+                }
+                cx.notify();
+            })))
+        });
+        let language = Card::new().mt(theme::s_12()).child(row(glyph(Icon::Globe), t("Limba programelor"), t("Programele deschise se schimbă după ce le pornești din nou"), languages));
+        vec![colours.into_any_element(), effects.into_any_element(), more.into_any_element(), language.into_any_element()]
     }
 
     fn change_hands(&mut self, set: impl FnOnce(&mut more::Hands), cx: &mut Context<Self>) {
@@ -567,7 +458,7 @@ impl Settings {
         }
     }
 
-    fn by_hand(&self, cx: &mut Context<Self>) -> Vec<AnyElement> {
+    fn by_hand(&self, window: &Window, cx: &mut Context<Self>) -> Vec<AnyElement> {
         let h = self.hands;
         let e = cx.entity();
         let switch = |id: &'static str, on: bool, set: fn(&mut more::Hands, bool)| {
@@ -589,36 +480,37 @@ impl Settings {
             )
         };
         let ends = |slow: &'static str, bar: gpui::Div, quick: &'static str| div().flex().items_center().gap(theme::s_12()).child(theme::type_detail(div()).child(slow)).child(bar).child(theme::type_detail(div()).child(quick));
-        let lines = [1u32, 3, 5, 10].into_iter().chain([h.lines].into_iter().filter(|l| ![1, 3, 5, 10].contains(l))).fold(Segmented::new(), |t, l| {
+        let lines = [1u32, 3, 5, 10].into_iter().chain([h.lines].into_iter().filter(|l| ![1, 3, 5, 10].contains(l))).fold(Segmented::new(), |all, l| {
             // Windows says "one page" with the largest number there is.
-            let name = if l > 100 { "O pagină".to_owned() } else { l.to_string() };
-            t.child(pill(format!("lines{l}"), name, l == h.lines).on_click(cx.listener(move |this, _, _, cx| this.change_hands(|h| h.lines = l, cx))))
+            let name = if l > 100 { t("O pagină").to_owned() } else { l.to_string() };
+            all.child(pill(format!("lines{l}"), name, l == h.lines).on_click(cx.listener(move |this, _, _, cx| this.change_hands(|h| h.lines = l, cx))))
         });
         let speed = level(self, "pointer", h.speed.max(1).unsigned_abs() - 1, 19, cx, |h, v| h.speed = v.cast_signed() + 1);
         let repeat = level(self, "repeat", h.repeat, 31, cx, |h, v| h.repeat = v);
         let delay = level(self, "delay", 3 - h.delay.min(3), 3, cx, |h, v| h.delay = 3 - v.min(3));
         let mouse = Card::new()
             .title("Mouse")
-            .child(row(glyph(Icon::Bolt), "Cât de repede merge săgeata", "", ends("Încet", speed, "Repede")))
-            .child(row(glyph(Icon::ArrowUp), "Câte rânduri sare rotița", "", lines))
-            .child(row(glyph(Icon::Dimensions), "Săgeata accelerează singură", "Oprit e mai exact, mai ales în jocuri", switch("Săgeata accelerează singură", h.quick, |h, on| h.quick = on)))
-            .child(row(glyph(Icon::Grip), "Pentru stângaci", "Schimbă butoanele între ele", switch("Pentru stângaci", h.left_handed, |h, on| h.left_handed = on)));
+            .child(row(glyph(Icon::Bolt), t("Cât de repede merge săgeata"), "", ends(t("Încet"), speed, t("Repede"))))
+            .child(row(glyph(Icon::ArrowUp), t("Câte rânduri sare rotița"), "", lines))
+            .child(row(glyph(Icon::Dimensions), t("Săgeata accelerează singură"), t("Oprit e mai exact, mai ales în jocuri"), switch(t("Săgeata accelerează singură"), h.quick, |h, on| h.quick = on)))
+            .child(row(glyph(Icon::Grip), t("Pentru stângaci"), t("Schimbă butoanele între ele"), switch(t("Pentru stângaci"), h.left_handed, |h, on| h.left_handed = on)));
         let keys = Card::new()
-            .title("Tastatură")
-            .description("Ce se întâmplă când ții o tastă apăsată")
-            .child(row(glyph(Icon::Font), "Cât de repede se repetă litera", "", ends("Încet", repeat, "Repede")))
-            .child(row(glyph(Icon::Clock), "Cât așteaptă până începe", "", ends("Mult", delay, "Puțin")));
-        let other = Card::new().title("Limbi de scris").child(self.windows_row(link("Adaugă sau scoate o limbă", "Se deschide pagina Windows", "", Icon::Font, "ms-settings:regionlanguage"), cx));
-        vec![mouse.into_any_element(), keys.into_any_element(), other.into_any_element()]
+            .title(t("Tastatură"))
+            .description(t("Ce se întâmplă când ții o tastă apăsată"))
+            .child(row(glyph(Icon::Font), t("Cât de repede se repetă litera"), "", ends(t("Încet"), repeat, t("Repede"))))
+            .child(row(glyph(Icon::Clock), t("Cât așteaptă până începe"), "", ends(t("Mult"), delay, t("Puțin"))));
+        let mut out = vec![mouse.into_any_element(), keys.into_any_element()];
+        out.extend(self.typing(window, cx));
+        out
     }
 
     fn notifying(&self, cx: &mut Context<Self>) -> Vec<AnyElement> {
         let e = cx.entity();
         let all = row(
             glyph(Icon::Feedback),
-            "Notificări",
-            if self.toasts { "Programele te pot anunța" } else { "Nimeni nu te anunță de nimic" },
-            Switch::new("toasts", self.toasts).label("Notificări").key_stop().on_toggle(move |on, _, cx| {
+            t("Notificări"),
+            if self.toasts { t("Programele te pot anunța") } else { t("Nimeni nu te anunță de nimic") },
+            Switch::new("toasts", self.toasts).label(t("Notificări")).key_stop().on_toggle(move |on, _, cx| {
                 e.update(cx, |this, cx| {
                     more::set_toasts(on);
                     this.toasts = more::toasts();
@@ -628,7 +520,7 @@ impl Settings {
         );
         let mut out = vec![Card::new().mt(theme::s_8()).child(all).into_any_element()];
         let Some(senders) = &self.senders else {
-            out.push(Card::new().child(quiet("Mă uit…")).into_any_element());
+            out.push(Card::new().child(quiet(t("Mă uit…"))).into_any_element());
             return out;
         };
         let rows: Vec<AnyElement> = senders
@@ -650,18 +542,18 @@ impl Settings {
             })
             .collect();
         let empty = rows.is_empty();
-        out.push(Card::new().title("Cine are voie").children(rows).when(empty, |c| c.child(quiet("Niciun program nu te-a anunțat încă."))).into_any_element());
+        out.push(Card::new().title(t("Cine are voie")).children(rows).when(empty, |c| c.child(quiet(t("Niciun program nu te-a anunțat încă.")))).into_any_element());
         out
     }
 
     fn sensing(&self, cx: &mut Context<Self>) -> Vec<AnyElement> {
-        let Some(all) = &self.senses else { return vec![Card::new().mt(theme::s_8()).child(quiet("Mă uit…")).into_any_element()] };
-        const SAID: [(&str, &str); 3] = [("Microfon", "Cine te aude"), ("Cameră", "Cine te vede"), ("Locație", "Cine știe unde ești")];
+        let Some(all) = &self.senses else { return vec![Card::new().mt(theme::s_8()).child(quiet(t("Mă uit…"))).into_any_element()] };
+        let said = [(t("Microfon"), t("Cine te aude")), (t("Cameră"), t("Cine te vede")), (t("Locație"), t("Cine știe unde ești"))];
         let now = util::local_now();
         all.iter()
             .enumerate()
             .map(|(s, (on, who))| {
-                let (which, (title, about)) = (more::SENSES[s], SAID[s]);
+                let (which, (title, about)) = (more::SENSES[s], said[s]);
                 let e = cx.entity();
                 let general = Switch::new(which, *on).label(title).key_stop().on_toggle(move |on, _, cx| {
                     e.update(cx, |this, cx| {
@@ -676,8 +568,8 @@ impl Settings {
                 let icon = [Icon::Volume, Icon::Camera, Icon::Globe][s];
                 let rows = who.iter().enumerate().map(|(i, a)| {
                     let when = match a.used {
-                        -1 => "Folosit chiar acum".to_owned(),
-                        0 => "Nefolosit".to_owned(),
+                        -1 => t("Folosit chiar acum").to_owned(),
+                        0 => t("Nefolosit").to_owned(),
                         t => more::ago(util::to_local(t), now),
                     };
                     let control = if a.key.is_empty() {
@@ -702,35 +594,35 @@ impl Settings {
                     };
                     row(self.program_icon(&a.icon), a.name.clone(), when, control).into_any_element()
                 });
-                Card::new().title(title).child(row(glyph(icon), about, if *on { "Programele au voie" } else { "Nimeni nu are voie" }, general)).children(rows.collect::<Vec<_>>()).into_any_element()
+                Card::new().title(title).child(row(glyph(icon), about, if *on { t("Programele au voie") } else { t("Nimeni nu are voie") }, general)).children(rows.collect::<Vec<_>>()).into_any_element()
             })
             .collect()
     }
 
     fn printing(&self, cx: &mut Context<Self>) -> Vec<AnyElement> {
-        let Some(all) = &self.printers else { return vec![Card::new().mt(theme::s_8()).child(quiet("Mă uit…")).into_any_element()] };
+        let Some(all) = &self.printers else { return vec![Card::new().mt(theme::s_8()).child(quiet(t("Mă uit…"))).into_any_element()] };
         let rows: Vec<AnyElement> = all
             .iter()
             .enumerate()
             .map(|(i, p)| {
                 let (one, two) = (p.name.clone(), p.name.clone());
                 let (name, about) = match p.name.as_str() {
-                    "Microsoft Print to PDF" => ("Salvează ca PDF", "Nu e o imprimantă, face un fișier"),
+                    "Microsoft Print to PDF" => (t("Salvează ca PDF"), t("Nu e o imprimantă, face un fișier")),
                     "Fax" => ("Fax", ""),
-                    n if n.starts_with("OneNote") => (n, "Trimite paginile în OneNote"),
+                    n if n.starts_with("OneNote") => (n, t("Trimite paginile în OneNote")),
                     n => (n, ""),
                 };
-                let about = if p.main { "Aici se tipărește de obicei" } else { about };
+                let about = if p.main { t("Aici se tipărește de obicei") } else { about };
                 let buttons = div()
                     .flex()
                     .gap(theme::s_8())
-                    .child(Button::new(("queue", i), "Ce așteaptă").key_stop().on_click(move |_, _, _| more::queue(&one)))
+                    .child(Button::new(("queue", i), t("Ce așteaptă")).key_stop().on_click(move |_, _, _| more::queue(&one)))
                     .when(!p.main, |d| {
-                        d.child(Button::new(("main", i), "Fă-o principală").key_stop().on_click(cx.listener(move |this, _, _, cx| {
+                        d.child(Button::new(("main", i), t("Fă-o principală")).key_stop().on_click(cx.listener(move |this, _, _, cx| {
                             if more::set_printer(&two) {
                                 this.printers = Some(more::printers());
                             } else {
-                                this.say("Windows nu m-a lăsat să schimb asta.", cx);
+                                this.say(t("Windows nu m-a lăsat să schimb asta."), cx);
                             }
                             cx.notify();
                         })))
@@ -739,13 +631,13 @@ impl Settings {
             })
             .collect();
         let empty = rows.is_empty();
-        let list = Card::new().mt(theme::s_8()).children(rows).when(empty, |c| c.child(quiet("Nicio imprimantă.")));
-        let add = Card::new().mt(theme::s_12()).child(self.windows_row(link("Adaugă o imprimantă", "O caută Windows-ul", "", Icon::Plus, "ms-settings:printers"), cx));
+        let list = Card::new().mt(theme::s_8()).children(rows).when(empty, |c| c.child(quiet(t("Nicio imprimantă."))));
+        let add = Card::new().mt(theme::s_12()).child(self.windows_row(link(t("Adaugă o imprimantă"), t("O caută Windows-ul"), "", Icon::Plus, "ms-settings:printers"), cx));
         vec![list.into_any_element(), add.into_any_element()]
     }
 
     fn starting(&self, cx: &mut Context<Self>) -> Vec<AnyElement> {
-        let Some(all) = &self.startups else { return vec![Card::new().mt(theme::s_8()).child(quiet("Mă uit…")).into_any_element()] };
+        let Some(all) = &self.startups else { return vec![Card::new().mt(theme::s_8()).child(quiet(t("Mă uit…"))).into_any_element()] };
         let card = |title: &'static str, about: &'static str, on: bool, cx: &mut Context<Self>| {
             let rows: Vec<AnyElement> = all
                 .iter()
@@ -760,25 +652,25 @@ impl Settings {
                                     s.on = on;
                                 }
                             } else {
-                                this.say("Windows nu m-a lăsat să schimb asta.", cx);
+                                this.say(t("Windows nu m-a lăsat să schimb asta."), cx);
                             }
                             cx.notify();
                         });
                     });
-                    let about = if s.locked() { "Se schimbă doar ca administrator, din Task Manager" } else { "" };
+                    let about = if s.locked() { t("Se schimbă doar ca administrator, din Task Manager") } else { "" };
                     row(self.program_icon(&s.icon), s.name.clone(), about, switch).into_any_element()
                 })
                 .collect();
             let empty = rows.is_empty();
-            Card::new().title(title).description(about).children(rows).when(empty, |c| c.child(quiet("Niciunul."))).into_any_element()
+            Card::new().title(title).description(about).children(rows).when(empty, |c| c.child(quiet(t("Niciunul.")))).into_any_element()
         };
-        vec![card("Pornesc singure cu Windows", "Cu cât sunt mai puține, cu atât pornește mai repede calculatorul", true, cx), card("Oprite", "Le pornești tu când ai nevoie", false, cx)]
+        vec![card(t("Pornesc singure cu Windows"), t("Cu cât sunt mai puține, cu atât pornește mai repede calculatorul"), true, cx), card(t("Oprite"), t("Le pornești tu când ai nevoie"), false, cx)]
     }
 
     fn programs(&self, window: &Window, cx: &mut Context<Self>) -> Vec<AnyElement> {
         let focused = self.app_search.focus_handle(cx).is_focused(window);
         let search = components::field_frame(focused).mt(theme::s_8()).mb(theme::s_12()).child(self.app_search.clone()).into_any_element();
-        let Some(all) = &self.apps else { return vec![search, Card::new().child(quiet("Mă uit…")).into_any_element()] };
+        let Some(all) = &self.apps else { return vec![search, Card::new().child(quiet(t("Mă uit…"))).into_any_element()] };
         let q = fold(self.app_search.read(cx).text().trim());
         let rows: Vec<AnyElement> = all
             .iter()
@@ -787,7 +679,7 @@ impl Settings {
             .map(|(i, a)| {
                 let app = a.clone();
                 let from_list = a.remove == smooth_core::removal::Remove::List;
-                let button = Button::new(("remove", i), if from_list { "Vezi în Windows" } else { "Dezinstalează" }).key_stop().on_click(cx.listener(move |this, _, _, cx| {
+                let button = Button::new(("remove", i), if from_list { t("Vezi în Windows") } else { t("Dezinstalează") }).key_stop().on_click(cx.listener(move |this, _, _, cx| {
                     if from_list {
                         util::open("ms-settings:appsfeatures");
                     } else {
@@ -795,39 +687,43 @@ impl Settings {
                         cx.notify();
                     }
                 }));
-                let game = if a.id.starts_with("steam:") { "Joc din Steam" } else { "" };
+                let game = if a.id.starts_with("steam:") { t("Joc din Steam") } else { "" };
                 row(self.program_icon(&a.id), a.name.clone(), game, button).into_any_element()
             })
             .collect();
-        let list = if rows.is_empty() { Card::new().child(quiet("Niciun program cu numele ăsta.")) } else { Card::new().children(rows) };
+        let list = if rows.is_empty() { Card::new().child(quiet(t("Niciun program cu numele ăsta."))) } else { Card::new().children(rows) };
         vec![search, list.into_any_element()]
     }
 
     fn space(&self, cx: &mut Context<Self>) -> Vec<AnyElement> {
         if self.stats.disks.is_empty() {
-            return vec![Card::new().mt(theme::s_8()).child(quiet("Mă uit…")).into_any_element()];
+            return vec![Card::new().mt(theme::s_8()).child(quiet(t("Mă uit…"))).into_any_element()];
         }
         let disks = self.stats.disks.iter().filter(|d| d.total > 0).map(|d| {
             #[expect(clippy::cast_precision_loss, reason = "a share of the whole")]
             let used = 1. - d.free as f32 / d.total as f32;
             let letter = d.letter;
-            let title = if d.label.is_empty() { format!("Discul {letter}:") } else { format!("{} ({letter}:)", d.label) };
+            let title = if d.label.is_empty() { f("Discul {}:", &[&letter]) } else { format!("{} ({letter}:)", d.label) };
             div()
-                .child(row(glyph(Icon::Drive), title, format!("Liber {} din {}", amount(d.free), amount(d.total)), Button::new(SharedString::from(format!("open-{letter}")), "Deschide").key_stop().on_click(move |_, _, _| {
-                    util::open(&format!("{letter}:\\"));
-                })))
+                .child(row(glyph(Icon::Drive), title, f("Liber {} din {}", &[&amount(d.free), &amount(d.total)]), div()
+                    .flex()
+                    .gap(theme::s_8())
+                    .child(Button::new(SharedString::from(format!("weigh-{letter}")), t("Ce ocupă loc")).key_stop().on_click(cx.listener(move |this, _, _, cx| this.weigh(format!("{letter}:\\").into(), cx))))
+                    .child(Button::new(SharedString::from(format!("open-{letter}")), t("Deschide")).key_stop().on_click(move |_, _, _| {
+                        util::open(&format!("{letter}:\\"));
+                    }))))
                 .child(div().pl(theme::scaled_px(56.)).pr(theme::s_16()).pb(theme::s_16()).child(bar(used)))
         });
         let room = self.room;
-        let said = |n: u64| room.map_or_else(|| "Mă uit…".to_owned(), |_| if n < 1 << 20 { "Aproape nimic".into() } else { amount(n) });
+        let said = |n: u64| room.map_or_else(|| t("Mă uit…").to_owned(), |_| if n < 1 << 20 { t("Aproape nimic").into() } else { amount(n) });
         let old = room.map_or(0, |r| r.temporary + r.reports);
         let clean = Card::new()
-            .title("Fă loc")
+            .title(t("Fă loc"))
             .child(row(
                 glyph(Icon::Bolt),
-                "Fișiere temporare",
-                format!("{} · doar ce nu s-a mai atins de o săptămână", said(old)),
-                Button::new("clean", if self.sweeping { "Curăț…" } else { "Curăță" }).disabled(self.sweeping || old == 0).key_stop().on_click(cx.listener(|this, _, _, cx| {
+                t("Fișiere temporare"),
+                f("{} · doar ce nu s-a mai atins de o săptămână", &[&said(old)]),
+                Button::new("clean", if self.sweeping { t("Curăț…") } else { t("Curăță") }).disabled(self.sweeping || old == 0).key_stop().on_click(cx.listener(|this, _, _, cx| {
                     this.sweeping = true;
                     this.worker("sweep", || Msg::Swept(crate::clean::sweep()));
                     cx.notify();
@@ -835,23 +731,26 @@ impl Settings {
             ))
             .child(row(
                 glyph(Icon::Trash),
-                "Coșul de reciclare",
-                room.map_or_else(|| "Mă uit…".to_owned(), |r| if r.binned == 0 { "Gol".into() } else { format!("{} · {} în el", said(r.bin), r.binned) }),
-                Button::new("bin", "Golește").disabled(room.is_none_or(|r| r.binned == 0)).key_stop().on_click(cx.listener(|this, _, _, cx| {
+                t("Coșul de reciclare"),
+                room.map_or_else(|| t("Mă uit…").to_owned(), |r| if r.binned == 0 { t("Gol").into() } else { f("{} · {} în el", &[&said(r.bin), &r.binned]) }),
+                Button::new("bin", t("Golește")).disabled(room.is_none_or(|r| r.binned == 0)).key_stop().on_click(cx.listener(|this, _, _, cx| {
                     this.ask = Some(Ask::Bin);
                     cx.notify();
                 })),
             ));
-        vec![Card::new().mt(theme::s_8()).children(disks.collect::<Vec<_>>()).into_any_element(), clean.into_any_element()]
+        let mut out = vec![Card::new().mt(theme::s_8()).children(disks.collect::<Vec<_>>()).into_any_element()];
+        out.extend(self.heavy(cx));
+        out.push(clean.into_any_element());
+        out
     }
 
     fn energy(&self, cx: &mut Context<Self>) -> Vec<AnyElement> {
         let mut out = vec![];
         let plan = |name: &str| match name {
-            "Balanced" => ("Echilibrat".to_owned(), "Repede când e nevoie, liniștit în rest"),
-            "High performance" => ("Performanță".to_owned(), "Consumă mai mult"),
-            "Ultimate Performance" => ("Performanță maximă".to_owned(), "Cel mai rapid, consumă cel mai mult"),
-            "Power saver" => ("Economic".to_owned(), "Mai lent, consumă puțin"),
+            "Balanced" => (t("Echilibrat").to_owned(), t("Repede când e nevoie, liniștit în rest")),
+            "High performance" => (t("Performanță").to_owned(), t("Consumă mai mult")),
+            "Ultimate Performance" => (t("Performanță maximă").to_owned(), t("Cel mai rapid, consumă cel mai mult")),
+            "Power saver" => (t("Economic").to_owned(), t("Mai lent, consumă puțin")),
             other => (other.to_owned(), ""),
         };
         let plans = self.plans.iter().enumerate().map(|(i, p)| {
@@ -863,28 +762,28 @@ impl Settings {
                 cx.notify();
             }))
         });
-        out.push(Card::new().title("Cât de tare lucrează").children(plans.collect::<Vec<_>>()).into_any_element());
-        for (battery, title) in [(false, if self.rest[1].is_some() { "Pauză, la priză" } else { "Pauză" }), (true, "Pauză, pe baterie")] {
+        out.push(Card::new().title(t("Cât de tare lucrează")).children(plans.collect::<Vec<_>>()).into_any_element());
+        for (battery, title) in [(false, if self.rest[1].is_some() { t("Pauză, la priză") } else if romanian() { "Pauză" } else { "Sleep" }), (true, t("Pauză, pe baterie"))] {
             let Some(r) = self.rest[usize::from(battery)] else { continue };
             let choices = |now: u32, id: &'static str, cx: &mut Context<Self>, set: fn(&mut more::Rest, u32)| {
                 let mut all = vec![5, 15, 30, 60, 0];
                 if !all.contains(&now) {
                     all.insert(0, now);
                 }
-                all.into_iter().fold(Segmented::new(), |t, m| {
+                all.into_iter().fold(Segmented::new(), |track, m| {
                     let name = match m {
-                        0 => "Niciodată".to_owned(),
-                        60 => "1 oră".to_owned(),
-                        m if m > 60 && m % 60 == 0 => format!("{} ore", m / 60),
+                        0 => t("Niciodată").to_owned(),
+                        60 => t("1 oră").to_owned(),
+                        m if m > 60 && m % 60 == 0 => f("{} ore", &[&(m / 60)]),
                         m => format!("{m} min"),
                     };
-                    t.child(pill(format!("{id}{battery}{m}"), name, m == now).on_click(cx.listener(move |this, _, _, cx| {
+                    track.child(pill(format!("{id}{battery}{m}"), name, m == now).on_click(cx.listener(move |this, _, _, cx| {
                         let mut next = r;
                         set(&mut next, m);
                         if more::set_rest(battery, next) {
                             this.rest[usize::from(battery)] = more::rest(battery);
                         } else {
-                            this.say("Windows nu m-a lăsat să schimb asta.", cx);
+                            this.say(t("Windows nu m-a lăsat să schimb asta."), cx);
                         }
                         cx.notify();
                     })))
@@ -892,8 +791,8 @@ impl Settings {
             };
             let card = Card::new()
                 .title(title)
-                .child(row(glyph(Icon::Monitor), "Se stinge ecranul", "Dacă nu atingi nimic", choices(r.screen, "screen", cx, |r, m| r.screen = m)))
-                .child(row(glyph(Icon::Clock), "Adoarme calculatorul", "Se oprește și ce lucrează în el", choices(r.sleep, "sleep", cx, |r, m| r.sleep = m)));
+                .child(row(glyph(Icon::Monitor), t("Se stinge ecranul"), t("Dacă nu atingi nimic"), choices(r.screen, "screen", cx, |r, m| r.screen = m)))
+                .child(row(glyph(Icon::Clock), t("Adoarme calculatorul"), t("Se oprește și ce lucrează în el"), choices(r.sleep, "sleep", cx, |r, m| r.sleep = m)));
             out.push(card.into_any_element());
         }
         out
@@ -913,7 +812,7 @@ impl Settings {
         const KEYS: [[&str; 4]; 5] = [["C", "(", ")", "÷"], ["7", "8", "9", "×"], ["4", "5", "6", "-"], ["1", "2", "3", "+"], ["%", "0", ",", "="]];
         let keys = KEYS.iter().fold(div().flex().flex_col().gap(theme::s_8()), |all, line| {
             all.child(line.iter().fold(div().flex().gap(theme::s_8()), |r, key| {
-                let key = *key;
+                let key = if *key == "," && !romanian() { "." } else { *key };
                 let equals = key == "=";
                 r.child(
                     div()
@@ -969,7 +868,7 @@ impl Settings {
         });
         let mut out = vec![screen.into_any_element(), keys.into_any_element()];
         if !self.past.is_empty() {
-            out.push(Card::new().title("Calculele de până acum").children(past.collect::<Vec<_>>()).into_any_element());
+            out.push(Card::new().title(t("Calculele de până acum")).children(past.collect::<Vec<_>>()).into_any_element());
         }
         out
     }

@@ -12,6 +12,8 @@ use windows::Win32::UI::Shell::PropertiesSystem::IPropertyStore;
 use windows::Win32::UI::Shell::{IShellLinkW, SHCNE_ASSOCCHANGED, SHCNF_IDLIST, SHChangeNotify, SetCurrentProcessExplicitAppUserModelID, ShellLink};
 use windows::core::{HSTRING, Interface, Result};
 
+use crate::t;
+
 /// The files a program opens.
 #[derive(Clone, Copy)]
 pub struct Opens {
@@ -87,7 +89,7 @@ impl Program {
             let _ = CoInitializeEx(None, COINIT_APARTMENTTHREADED);
             let l: IShellLinkW = CoCreateInstance(&ShellLink, None, CLSCTX_INPROC_SERVER)?;
             l.SetPath(&HSTRING::from(exe))?;
-            l.SetDescription(&HSTRING::from(self.about))?;
+            l.SetDescription(&HSTRING::from(t(self.about)))?;
             let store: IPropertyStore = l.cast()?;
             store.SetValue(&PKEY_AppUserModel_ID, &PROPVARIANT::from(self.id))?;
             store.Commit()?;
@@ -102,14 +104,14 @@ impl Program {
         let set = |path: String, name: &str, text: &str| reg_set_text(HKEY_CURRENT_USER, &path, name, text);
         let (id, exe) = (self.id, exe.to_string_lossy());
         let class = format!(r"Software\Classes\{id}.Fisier");
-        set(class.clone(), "", opens.kind)?;
+        set(class.clone(), "", t(opens.kind))?;
         set(format!(r"{class}\DefaultIcon"), "", &format!("{exe},0"))?;
         set(format!(r"{class}\shell\open\command"), "", &format!("\"{exe}\" \"%1\""))?;
         set(format!(r"{class}\Application"), "ApplicationName", self.title)?;
         set(format!(r"{class}\Application"), "AppUserModelID", id)?;
         let able = format!(r"Software\{id}\Capabilities");
         set(able.clone(), "ApplicationName", self.title)?;
-        set(able.clone(), "ApplicationDescription", self.about)?;
+        set(able.clone(), "ApplicationDescription", t(self.about))?;
         for e in opens.extensions {
             set(format!(r"{able}\FileAssociations"), &format!(".{e}"), &format!("{id}.Fisier"))?;
             set(format!(r"Software\Classes\.{e}\OpenWithProgids"), &format!("{id}.Fisier"), "")?;

@@ -5,6 +5,7 @@ use std::sync::mpsc::{Receiver, RecvTimeoutError, Sender, channel};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::{Duration, Instant};
 
+use comun::t;
 use smooth_platform::util;
 use windows::Devices::Enumeration::{DeviceClass, DeviceInformation};
 use windows::Media::Capture::Frames::{MediaFrameReader, MediaFrameReaderStartStatus, MediaFrameSourceKind};
@@ -194,9 +195,9 @@ fn run(asked: &Receiver<Do>, now: &Mutex<Now>) {
                 let i = if all.is_empty() { 0 } else { i % all.len() };
                 let found = all.get(i).map(|c| Open::new(&c.1));
                 let blind = match &found {
-                    None => Some("Nu văd nicio cameră legată la calculator."),
-                    Some(Err(e)) if e.code() == E_ACCESSDENIED => Some("Windows nu lasă programele la cameră. Pornește camera din Settings, la Permisiuni."),
-                    Some(Err(_)) => Some("Camera nu pornește. Poate o folosește alt program."),
+                    None => Some(t("Nu văd nicio cameră legată la calculator.")),
+                    Some(Err(e)) if e.code() == E_ACCESSDENIED => Some(t("Windows nu lasă programele la cameră. Pornește camera din Settings, la Permisiuni.")),
+                    Some(Err(_)) => Some(t("Camera nu pornește. Poate o folosește alt program.")),
                     Some(Ok(_)) => None,
                 };
                 open = found.and_then(Result::ok);
@@ -205,14 +206,14 @@ fn run(asked: &Receiver<Do>, now: &Mutex<Now>) {
             }
             Ok(Do::Photo(to)) => {
                 let ok = open.as_ref().is_some_and(|o| o.photo(&to).is_ok());
-                made(ok, to, "Poza nu a ieșit. Mai încearcă o dată.", now);
+                made(ok, to, t("Poza nu a ieșit. Mai încearcă o dată."), now);
             }
             Ok(Do::Film(to)) => {
                 if open.as_ref().is_some_and(|o| o.film(&to).is_ok()) {
                     film = Some(to);
                     lock(now).films = Some(Instant::now());
                 } else {
-                    made(false, to, "Nu pot filma acum.", now);
+                    made(false, to, t("Nu pot filma acum."), now);
                 }
             }
             Ok(Do::Stop) => stop(open.as_ref(), &mut film, now),
@@ -230,7 +231,7 @@ fn stop(open: Option<&Open>, film: &mut Option<PathBuf>, now: &Mutex<Now>) {
     let (Some(o), Some(file)) = (open, film.take()) else { return };
     let ok = o.from.StopRecordAsync().and_then(|a| a.join()).is_ok();
     lock(now).films = None;
-    made(ok, file, "Filmul nu s-a putut încheia cum trebuie.", now);
+    made(ok, file, t("Filmul nu s-a putut încheia cum trebuie."), now);
 }
 
 fn made(ok: bool, file: PathBuf, trouble: &'static str, now: &Mutex<Now>) {

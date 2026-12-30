@@ -1,0 +1,188 @@
+Alarme
+Alarms
+
+Numărătoare
+Timer
+
+Cronometru
+Stopwatch
+
+luni
+Monday
+
+marți
+Tuesday
+
+miercuri
+Wednesday
+
+joi
+Thursday
+
+vineri
+Friday
+
+sâmbătă
+Saturday
+
+duminică
+Sunday
+
+Azi
+Today
+
+Mâine
+Tomorrow
+
+O singură dată
+Once
+
+În fiecare zi
+Every day
+
+De luni până vineri
+Monday to Friday
+
+În weekend
+Weekends
+
+o zi
+1 day
+
+{} zile
+{} days
+
+{} de zile
+{} days
+
+o oră
+1 hour
+
+{} ore
+{} hours
+
+{} de ore
+{} hours
+
+un minut
+1 minute
+
+{} minute
+{} minutes
+
+{} de minute
+{} minutes
+
+1 minute
+1 minute
+
+{} și {}
+{} and {}
+
+Nume (dacă vrei)
+Name (optional)
+
+Au trecut {}
+It has been {}
+
+Timpul a trecut
+Time is up
+
+Alarmă
+Alarm
+
+E ora {}
+It is {}
+
+5 minute
+5 minutes
+
+10 minute
+10 minutes
+
+30 de minute
+30 minutes
+
+Amână
+Snooze
+
+Oprește
+Stop
+
+Mai mult
+More
+
+Mai puțin
+Less
+
+Sună peste {}
+Rings in {}
+
+Șterge
+Delete
+
+Renunț
+Cancel
+
+Salvează
+Save
+
+Alarmă nouă
+New alarm
+
+Nicio alarmă
+No alarms
+
+Sună și cu programul închis, cât timp PC-ul e pornit.
+They ring with the program closed too, as long as the PC is on.
+
+Schimbă alarma de la {}
+Change the {} alarm
+
+Alarma de la {}
+{} alarm
+
+Toate sunt oprite
+All are off
+
+Următoarea sună peste {}
+The next one rings in {}
+
++1 min
++1 min
+
+−1 min
+−1 min
+
+1 h
+1 h
+
+Sună și cu programul închis
+Rings with the program closed too
+
+Pe pauză
+Paused
+
+De la capăt
+Reset
+
+Pauză
+Pause
+
+Pornește
+Start
+
+Continuă
+Resume
+
+Tura {}
+Lap {}
+
+Tură
+Lap
+
+La zero
+Reset
+
+Windows nu mă lasă să sun. Verifică dacă notificările sunt pornite.
+Windows does not let me ring. Check that notifications are turned on.

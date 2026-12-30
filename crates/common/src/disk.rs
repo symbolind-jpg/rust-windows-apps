@@ -6,7 +6,7 @@ use windows::Win32::Foundation::E_ABORT;
 use windows::Win32::Storage::FileSystem::{REPLACEFILE_IGNORE_MERGE_ERRORS, ReplaceFileW};
 use windows::Win32::System::Com::{CLSCTX_ALL, COINIT_APARTMENTTHREADED, CoCreateInstance, CoInitializeEx, CoUninitialize};
 use windows::Win32::System::Com::CoTaskMemFree;
-use windows::Win32::UI::Shell::{FOLDERID_Documents, FOLDERID_Pictures, FOLDERID_Videos, KF_FLAG_DEFAULT, SHGetKnownFolderPath, FOF_ALLOWUNDO, FOF_NOCONFIRMATION, FOF_WANTNUKEWARNING, FOFX_RECYCLEONDELETE, FileOperation, IFileOperation, IShellItem, SHCreateItemFromParsingName};
+use windows::Win32::UI::Shell::{FOLDERID_Desktop, FOLDERID_Documents, FOLDERID_Downloads, FOLDERID_Music, FOLDERID_Pictures, FOLDERID_Videos, KF_FLAG_DEFAULT, SHGetKnownFolderPath, FOF_ALLOWUNDO, FOF_NOCONFIRMATION, FOF_WANTNUKEWARNING, FOFX_RECYCLEONDELETE, FileOperation, IFileOperation, IShellItem, SHCreateItemFromParsingName};
 use windows::core::{HSTRING, Result};
 
 /// Gives a file new contents in one step: a power cut leaves the old or the new, never half.
@@ -58,6 +58,11 @@ fn known(id: &windows::core::GUID, or: &str) -> PathBuf {
     found.map_or_else(|| PathBuf::from(std::env::var_os("USERPROFILE").unwrap_or_default()).join(or), PathBuf::from)
 }
 
+/// A folder of ours: the one already there, whichever language it was named in, or a new name.
+pub fn ours(dir: &Path, ro: &'static str) -> PathBuf {
+    [ro, crate::lang::english(ro)].into_iter().map(|n| dir.join(n)).find(|p| p.is_dir()).unwrap_or_else(|| dir.join(crate::t(ro)))
+}
+
 /// The user's folders, wherever they moved them.
 pub fn pictures() -> PathBuf {
     known(&FOLDERID_Pictures, "Pictures")
@@ -67,6 +72,15 @@ pub fn videos() -> PathBuf {
 }
 pub fn documents() -> PathBuf {
     known(&FOLDERID_Documents, "Documents")
+}
+pub fn desktop() -> PathBuf {
+    known(&FOLDERID_Desktop, "Desktop")
+}
+pub fn downloads() -> PathBuf {
+    known(&FOLDERID_Downloads, "Downloads")
+}
+pub fn music() -> PathBuf {
+    known(&FOLDERID_Music, "Music")
 }
 
 /// `name.ext` in the folder, or the next free number of it.

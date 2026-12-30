@@ -7,31 +7,43 @@ use std::time::{Duration, Instant};
 
 use windows::Win32::Foundation::{
     CloseHandle, DUPLICATE_CLOSE_SOURCE, DUPLICATE_SAME_ACCESS, DuplicateHandle, HANDLE, HMODULE,
-    LUID, RECT,
+    E_NOTIMPL, LUID, RECT,
 };
 use windows::Win32::Graphics::Direct3D::{
     D3D_DRIVER_TYPE_UNKNOWN, D3D_FEATURE_LEVEL_10_0, D3D_FEATURE_LEVEL_10_1,
     D3D_FEATURE_LEVEL_11_0, D3D_FEATURE_LEVEL_11_1,
 };
 use windows::Win32::Graphics::Direct3D11::{
+    D3D11_VIDEO_FRAME_FORMAT_PROGRESSIVE, D3D11_VIDEO_PROCESSOR_CONTENT_DESC,
+    D3D11_VIDEO_PROCESSOR_CAPS, D3D11_VIDEO_PROCESSOR_FEATURE_CAPS_ROTATION, D3D11_VIDEO_PROCESSOR_INPUT_VIEW_DESC,
+    D3D11_VIDEO_PROCESSOR_OUTPUT_VIEW_DESC, D3D11_VIDEO_PROCESSOR_ROTATION_90,
+    D3D11_VIDEO_PROCESSOR_ROTATION_180, D3D11_VIDEO_PROCESSOR_ROTATION_270,
+    D3D11_VIDEO_PROCESSOR_STREAM, D3D11_VIDEO_USAGE_PLAYBACK_NORMAL,
+    D3D11_VPIV_DIMENSION_TEXTURE2D, D3D11_VPOV_DIMENSION_TEXTURE2D, ID3D11VideoContext,
+    ID3D11VideoDevice, ID3D11VideoProcessor, ID3D11VideoProcessorEnumerator,
     D3D11_BIND_RENDER_TARGET, D3D11_BIND_SHADER_RESOURCE, D3D11_CREATE_DEVICE_BGRA_SUPPORT,
     D3D11_CREATE_DEVICE_VIDEO_SUPPORT, D3D11_RESOURCE_MISC_SHARED_KEYEDMUTEX,
     D3D11_RESOURCE_MISC_SHARED_NTHANDLE, D3D11_SDK_VERSION, D3D11_TEXTURE2D_DESC,
-    D3D11_USAGE_DEFAULT, D3D11CreateDevice, ID3D11Device, ID3D11DeviceContext, ID3D11Multithread,
+    D3D11_BOX, D3D11_CPU_ACCESS_READ, D3D11_MAP_READ, D3D11_MAPPED_SUBRESOURCE, D3D11_USAGE_DEFAULT,
+    D3D11_USAGE_STAGING, D3D11CreateDevice, ID3D11Device, ID3D11DeviceContext, ID3D11Multithread,
     ID3D11Texture2D,
 };
-use windows::Win32::Graphics::Dxgi::Common::{DXGI_FORMAT_B8G8R8A8_UNORM, DXGI_SAMPLE_DESC};
+use windows::Win32::Graphics::Dxgi::Common::{
+    DXGI_FORMAT_B8G8R8A8_UNORM, DXGI_RATIONAL, DXGI_SAMPLE_DESC,
+};
+use windows::Win32::System::Variant::{VT_CLSID, VT_LPWSTR};
 use windows::Win32::Graphics::Dxgi::{
     CreateDXGIFactory1, DXGI_SHARED_RESOURCE_READ, DXGI_SHARED_RESOURCE_WRITE, IDXGIAdapter,
     IDXGIDevice, IDXGIFactory4, IDXGIKeyedMutex, IDXGIResource1,
 };
 use windows::Win32::Media::MediaFoundation::{
     CLSID_MFMediaEngineClassFactory, IMFAttributes, IMFDXGIDeviceManager, IMFMediaEngine,
-    IMFMediaEngineClassFactory, IMFMediaEngineNotify, MF_MEDIA_ENGINE_CALLBACK,
+    IMFMediaEngineClassFactory, IMFMediaEngineEx, IMFMediaEngineNotify, MF_MEDIA_ENGINE_CALLBACK,
+    MF_MT_MAJOR_TYPE, MF_SD_LANGUAGE, MF_SD_STREAM_NAME, MFMediaType_Audio,
     MF_MEDIA_ENGINE_DXGI_MANAGER, MF_MEDIA_ENGINE_EVENT_ENDED, MF_MEDIA_ENGINE_EVENT_ERROR,
     MF_MEDIA_ENGINE_EVENT_LOADEDMETADATA, MF_MEDIA_ENGINE_EVENT_PAUSE,
     MF_MEDIA_ENGINE_EVENT_PLAYING, MF_MEDIA_ENGINE_VIDEO_OUTPUT_FORMAT, MF_VERSION, MFARGB,
-    MFCreateAttributes, MFCreateDXGIDeviceManager, MFSTARTUP_FULL, MFShutdown, MFStartup,
+    MFCreateAttributes, MFCreateDXGIDeviceManager, MFCreateMFByteStreamOnStream, MFSTARTUP_FULL, MFShutdown, MFStartup,
 };
 use windows::Win32::System::Com::{
     CLSCTX_INPROC_SERVER, COINIT_MULTITHREADED, CoCreateInstance, CoInitializeEx, CoUninitialize,
@@ -60,6 +72,8 @@ pub struct OpenRequest<'a> {
     pub max_width: u32,
     /// See `max_width`.
     pub max_height: u32,
+    /// What to read differently from the file; nothing, usually.
+    pub changes: crate::veiled::Changes,
 }
 
 /// A video opened and ready to play.
@@ -76,9 +90,24 @@ pub struct Opened {
     pub has_audio: bool,
     /// The ring's textures, as NT handles valid in Arke's process ([`RING`] of them).
     pub handles: Vec<u64>,
+    /// Its sound tracks.
+    pub sounds: Vec<Sound>,
     /// The LUID of the adapter the device was made on, as read back from the device (the same
     /// encoding as the request's), so a log line shows whether it is Arke's.
     pub adapter_luid: u64,
+}
+
+/// A sound track, as the engine numbers its streams.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Sound {
+    /// The stream's number.
+    pub stream: u32,
+    /// `en`, or empty.
+    pub language: String,
+    /// What the file calls it, or empty.
+    pub name: String,
+    /// Whether it is the one heard.
+    pub on: bool,
 }
 
 /// Something the engine reports between ticks.
@@ -207,6 +236,12 @@ pub struct Player {
     max: (u32, u32),
     /// Events found while ticking (a size change), handed out with the engine's own.
     pending: Vec<PlayerEvent>,
+    /// How far the picture is turned, in degrees to the right, and what turns it.
+    turned: u16,
+    turner: Option<Turner>,
+    /// The texture written last, and whether the same picture has to be written again.
+    last: Option<usize>,
+    again: bool,
     /// Whether a failed frame copy was logged already (once per video, not once per frame).
     copy_failure_logged: bool,
     // Kept alive while the engine uses them, dropped after it in this order.
@@ -279,8 +314,21 @@ impl Player {
         // SAFETY: as above.
         unsafe { engine.SetVolume(1.) }.map_err(media("media engine"))?;
         let source = BSTR::from(request.path.as_os_str().to_string_lossy().as_ref());
-        // SAFETY: the engine copies the string; setting the source starts loading it.
-        unsafe { engine.SetSource(&source) }.map_err(media("source"))?;
+        if request.changes.is_empty() {
+            // SAFETY: the engine copies the string; setting the source starts loading it.
+            unsafe { engine.SetSource(&source) }.map_err(media("source"))?;
+        } else {
+            let stream = crate::veiled::open(request.path, request.changes.clone())
+                .map_err(|e| VideoError::Media(e.to_string()))?;
+            // SAFETY: as above; the engine keeps the stream as long as it reads from it.
+            unsafe {
+                let stream = MFCreateMFByteStreamOnStream(&stream).map_err(media("stream"))?;
+                engine
+                    .cast::<IMFMediaEngineEx>()
+                    .and_then(|e| e.SetSourceFromByteStream(&stream, &source))
+                    .map_err(media("source"))?;
+            }
+        }
 
         let mut player = Self {
             engine,
@@ -293,6 +341,10 @@ impl Player {
             arke_pid: request.arke_pid,
             max: (request.max_width, request.max_height),
             pending: Vec::new(),
+            turned: 0,
+            turner: None,
+            last: None,
+            again: false,
             copy_failure_logged: false,
             device,
             _manager: manager,
@@ -333,6 +385,7 @@ impl Player {
             duration: (duration.is_finite() && duration > 0.).then_some(duration),
             has_audio,
             handles,
+            sounds: player.sounds(),
             adapter_luid,
         };
         Ok((player, opened))
@@ -409,10 +462,13 @@ impl Player {
     fn make_ring(&mut self) -> Result<Vec<u64>, VideoError> {
         self.ring.clear();
         self.next = 0;
+        self.last = None;
+        self.turner = None;
+        let (wide, high) = self.shown();
         let arke_pid = self.arke_pid;
         let desc = D3D11_TEXTURE2D_DESC {
-            Width: self.width,
-            Height: self.height,
+            Width: wide,
+            Height: high,
             MipLevels: 1,
             ArraySize: 1,
             Format: DXGI_FORMAT_B8G8R8A8_UNORM,
@@ -552,6 +608,159 @@ impl Player {
         }
     }
 
+    /// The size of what is shown: on its side the picture is as wide as it was high.
+    fn shown(&self) -> (u32, u32) {
+        if self.turned.is_multiple_of(180) {
+            (self.width, self.height)
+        } else {
+            (self.height, self.width)
+        }
+    }
+
+    /// Turns the picture: 0, 90, 180 or 270 degrees to the right.
+    pub fn turn(&mut self, by: u16) {
+        if by == self.turned || self.ring.is_empty() {
+            return;
+        }
+        self.turned = by;
+        let made = self.make_ring();
+        let (width, height) = self.shown();
+        self.pending.push(match made {
+            Ok(handles) => PlayerEvent::Resized { width, height, handles },
+            Err(err) => PlayerEvent::Error(format!("turned picture: {err}")),
+        });
+        self.again = true;
+    }
+
+    /// Shows the next picture and stays on it.
+    pub fn step(&self) {
+        // SAFETY: plain call on the engine's other interface.
+        let done = self
+            .engine
+            .cast::<IMFMediaEngineEx>()
+            .and_then(|e| unsafe { e.FrameStep(true) });
+        if let Err(err) = done {
+            log::info!("video: step: {err}");
+        }
+    }
+
+    /// The sound tracks of the file.
+    pub fn sounds(&self) -> Vec<Sound> {
+        let Ok(engine) = self.engine.cast::<IMFMediaEngineEx>() else {
+            return Vec::new();
+        };
+        // SAFETY: plain getters on the engine; the answers are read as the kind they say they
+        // are and freed when dropped.
+        unsafe {
+            let text = |stream, key| {
+                engine
+                    .GetStreamAttribute(stream, key)
+                    .ok()
+                    .filter(|v| v.Anonymous.Anonymous.vt == VT_LPWSTR)
+                    .and_then(|v| v.Anonymous.Anonymous.Anonymous.pwszVal.to_string().ok())
+                    .unwrap_or_default()
+            };
+            (0..engine.GetNumberOfStreams().unwrap_or(0))
+                .filter(|&i| {
+                    engine
+                        .GetStreamAttribute(i, &MF_MT_MAJOR_TYPE)
+                        .is_ok_and(|v| {
+                            let v = &v.Anonymous.Anonymous;
+                            v.vt == VT_CLSID
+                                && v.Anonymous.puuid.as_ref() == Some(&MFMediaType_Audio)
+                        })
+                })
+                .map(|stream| Sound {
+                    stream,
+                    language: text(stream, &MF_SD_LANGUAGE),
+                    name: text(stream, &MF_SD_STREAM_NAME),
+                    on: engine
+                        .GetStreamSelection(stream)
+                        .is_ok_and(|on| on.as_bool()),
+                })
+                .collect()
+        }
+    }
+
+    /// Plays this sound track instead of the one heard.
+    pub fn choose_sound(&self, stream: u32) {
+        let go = || -> windows::core::Result<()> {
+            let engine = self.engine.cast::<IMFMediaEngineEx>()?;
+            // The new one is on before the old one goes off, so there always is one.
+            let mut all = self.sounds();
+            all.sort_by_key(|s| s.stream != stream);
+            for s in all {
+                // SAFETY: plain calls on the engine, for streams it has.
+                unsafe { engine.SetStreamSelection(s.stream, s.stream == stream) }?;
+            }
+            // SAFETY: as above.
+            unsafe { engine.ApplyStreamSelections() }
+        };
+        if let Err(err) = go() {
+            log::info!("video: sound track: {err}");
+        }
+    }
+
+    /// The picture shown now: width, height, and its pixels (BGRA, no holes between rows).
+    pub fn photo(&self) -> Option<(u32, u32, Vec<u8>)> {
+        let slot = self.ring.get(self.last?)?;
+        let (width, height) = self.shown();
+        let desc = D3D11_TEXTURE2D_DESC {
+            Width: width,
+            Height: height,
+            MipLevels: 1,
+            ArraySize: 1,
+            Format: DXGI_FORMAT_B8G8R8A8_UNORM,
+            SampleDesc: DXGI_SAMPLE_DESC {
+                Count: 1,
+                Quality: 0,
+            },
+            Usage: D3D11_USAGE_STAGING,
+            BindFlags: 0,
+            CPUAccessFlags: D3D11_CPU_ACCESS_READ.0 as u32,
+            MiscFlags: 0,
+        };
+        // SAFETY: descriptions and out pointers are valid locals; the shared texture is read
+        // while its mutex is held, and the copy only while it is mapped, a row at a time.
+        unsafe {
+            let mut copy: Option<ID3D11Texture2D> = None;
+            self.device
+                .CreateTexture2D(&raw const desc, None, Some(&raw mut copy))
+                .ok()?;
+            let copy = copy?;
+            let context = self.device.GetImmediateContext().ok()?;
+            if !acquire(&slot.mutex, WRITE_WAIT_MS) {
+                return None;
+            }
+            context.CopySubresourceRegion(
+                &copy,
+                0,
+                0,
+                0,
+                0,
+                &slot.texture,
+                0,
+                None::<*const D3D11_BOX>,
+            );
+            let _ = slot.mutex.ReleaseSync(0);
+            let mut map = D3D11_MAPPED_SUBRESOURCE::default();
+            context
+                .Map(&copy, 0, D3D11_MAP_READ, 0, Some(&raw mut map))
+                .ok()?;
+            let row = width as usize * 4;
+            let mut pixels = Vec::with_capacity(row * height as usize);
+            for y in 0..height as usize {
+                let from = map.pData.cast::<u8>().add(y * map.RowPitch as usize);
+                pixels.extend_from_slice(std::slice::from_raw_parts(from, row));
+            }
+            context.Unmap(&copy, 0);
+            for p in pixels.as_chunks_mut::<4>().0 {
+                p[3] = 255;
+            }
+            Some((width, height, pixels))
+        }
+    }
+
     /// What the engine reported since the last call, and size changes found while ticking.
     pub fn events(&mut self) -> Vec<PlayerEvent> {
         let mut events = std::mem::take(&mut self.pending);
@@ -588,12 +797,9 @@ impl Player {
             self.height = height;
             self.make_ring()
         });
+        let (width, height) = self.shown();
         self.pending.push(match remade {
-            Ok(handles) => PlayerEvent::Resized {
-                width: self.width,
-                height: self.height,
-                handles,
-            },
+            Ok(handles) => PlayerEvent::Resized { width, height, handles },
             Err(err) => PlayerEvent::Error(format!("new picture size: {err}")),
         });
     }
@@ -610,7 +816,7 @@ impl Player {
                 &raw mut pts,
             )
         };
-        if hr.0 != 0 {
+        if hr.0 != 0 && !self.again {
             return None;
         }
         // Audio only: nothing to copy, the host reports the position instead.
@@ -618,7 +824,13 @@ impl Player {
             return None;
         }
         self.follow_size();
+        self.again = false;
         let index = self.next;
+        if self.turned != 0 && self.turner.is_none() {
+            self.turner = Turner::new(&self.device, self.width, self.height, self.turned)
+                .inspect_err(|e| log::info!("video: turning: {e}"))
+                .ok();
+        }
         let slot = self.ring.get(index)?;
         if !acquire(&slot.mutex, WRITE_WAIT_MS) {
             return None;
@@ -639,12 +851,17 @@ impl Player {
         // black are valid locals.
         let copied = unsafe {
             self.engine.TransferVideoFrame(
-                &slot.texture,
+                self.turner.as_ref().map_or(&slot.texture, |t| &t.flat),
                 None,
                 &raw const rect,
                 Some(&raw const black),
             )
         };
+        let copied = copied.and_then(|()| {
+            self.turner
+                .as_ref()
+                .map_or(Ok(()), |t| t.turn(&slot.texture))
+        });
         // SAFETY: releases the keyed mutex taken above.
         if let Err(err) = unsafe { slot.mutex.ReleaseSync(0) } {
             log::debug!("video: releasing a texture: {err}");
@@ -661,7 +878,135 @@ impl Player {
             return None;
         }
         self.next = (index + 1) % self.ring.len();
+        self.last = Some(index);
         Some((index, self.position()))
+    }
+}
+
+/// Turns pictures on the graphics card, on their way from the engine to the window.
+struct Turner {
+    /// Where the engine draws.
+    flat: ID3D11Texture2D,
+    device: ID3D11VideoDevice,
+    context: ID3D11VideoContext,
+    list: ID3D11VideoProcessorEnumerator,
+    processor: ID3D11VideoProcessor,
+}
+
+impl Turner {
+    fn new(
+        device: &ID3D11Device,
+        width: u32,
+        height: u32,
+        by: u16,
+    ) -> windows::core::Result<Self> {
+        let sideways = !by.is_multiple_of(180);
+        let (wide, high) = if sideways { (height, width) } else { (width, height) };
+        let rate = DXGI_RATIONAL {
+            Numerator: 60,
+            Denominator: 1,
+        };
+        let content = D3D11_VIDEO_PROCESSOR_CONTENT_DESC {
+            InputFrameFormat: D3D11_VIDEO_FRAME_FORMAT_PROGRESSIVE,
+            InputFrameRate: rate,
+            InputWidth: width,
+            InputHeight: height,
+            OutputFrameRate: rate,
+            OutputWidth: wide,
+            OutputHeight: high,
+            Usage: D3D11_VIDEO_USAGE_PLAYBACK_NORMAL,
+        };
+        let desc = D3D11_TEXTURE2D_DESC {
+            Width: width,
+            Height: height,
+            MipLevels: 1,
+            ArraySize: 1,
+            Format: DXGI_FORMAT_B8G8R8A8_UNORM,
+            SampleDesc: DXGI_SAMPLE_DESC {
+                Count: 1,
+                Quality: 0,
+            },
+            Usage: D3D11_USAGE_DEFAULT,
+            BindFlags: (D3D11_BIND_RENDER_TARGET.0 | D3D11_BIND_SHADER_RESOURCE.0) as u32,
+            CPUAccessFlags: 0,
+            MiscFlags: 0,
+        };
+        // SAFETY: descriptions and out pointers are valid locals, the interfaces are the
+        // device's own.
+        unsafe {
+            let mut flat = None;
+            device.CreateTexture2D(&raw const desc, None, Some(&raw mut flat))?;
+            let video: ID3D11VideoDevice = device.cast()?;
+            let context: ID3D11VideoContext = device.GetImmediateContext()?.cast()?;
+            let list = video.CreateVideoProcessorEnumerator(&raw const content)?;
+            let mut can = D3D11_VIDEO_PROCESSOR_CAPS::default();
+            list.GetVideoProcessorCaps(&raw mut can)?;
+            if can.FeatureCaps & D3D11_VIDEO_PROCESSOR_FEATURE_CAPS_ROTATION.0 as u32 == 0 {
+                return Err(E_NOTIMPL.into());
+            }
+            let processor = video.CreateVideoProcessor(&list, 0)?;
+            context.VideoProcessorSetStreamRotation(
+                &processor,
+                0,
+                true,
+                match by {
+                    90 => D3D11_VIDEO_PROCESSOR_ROTATION_90,
+                    180 => D3D11_VIDEO_PROCESSOR_ROTATION_180,
+                    _ => D3D11_VIDEO_PROCESSOR_ROTATION_270,
+                },
+            );
+            // The card is not to make the picture "better" on the way.
+            context.VideoProcessorSetStreamAutoProcessingMode(&processor, 0, false);
+            Ok(Self {
+                flat: flat.ok_or(E_NOTIMPL)?,
+                device: video,
+                context,
+                list,
+                processor,
+            })
+        }
+    }
+
+    fn turn(&self, to: &ID3D11Texture2D) -> windows::core::Result<()> {
+        let from = D3D11_VIDEO_PROCESSOR_INPUT_VIEW_DESC {
+            FourCC: 0,
+            ViewDimension: D3D11_VPIV_DIMENSION_TEXTURE2D,
+            ..Default::default()
+        };
+        let out = D3D11_VIDEO_PROCESSOR_OUTPUT_VIEW_DESC {
+            ViewDimension: D3D11_VPOV_DIMENSION_TEXTURE2D,
+            ..Default::default()
+        };
+        // SAFETY: descriptions and out pointers are valid locals; the stream borrows the input
+        // view for the call and gives it back after.
+        unsafe {
+            let (mut input, mut output) = (None, None);
+            self.device.CreateVideoProcessorInputView(
+                &self.flat,
+                &self.list,
+                &raw const from,
+                Some(&raw mut input),
+            )?;
+            self.device.CreateVideoProcessorOutputView(
+                to,
+                &self.list,
+                &raw const out,
+                Some(&raw mut output),
+            )?;
+            let mut stream = D3D11_VIDEO_PROCESSOR_STREAM {
+                Enable: true.into(),
+                pInputSurface: std::mem::ManuallyDrop::new(input),
+                ..Default::default()
+            };
+            let done = self.context.VideoProcessorBlt(
+                &self.processor,
+                output.as_ref().ok_or(E_NOTIMPL)?,
+                0,
+                std::slice::from_ref(&stream),
+            );
+            std::mem::ManuallyDrop::drop(&mut stream.pInputSurface);
+            done
+        }
     }
 }
 

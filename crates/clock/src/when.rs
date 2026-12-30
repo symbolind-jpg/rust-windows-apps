@@ -2,10 +2,21 @@
 //!
 //! Local time is counted in seconds since 1970 as well, as if the clock on the wall were UTC.
 
+use comun::{f, t};
 use serde_json::{Value, json};
 
 pub const DAY: i64 = 86_400;
+/// Shown through [`day`] and [`day_short`].
 pub const DAYS: [(&str, &str); 7] = [("L", "luni"), ("Ma", "marți"), ("Mi", "miercuri"), ("J", "joi"), ("V", "vineri"), ("S", "sâmbătă"), ("D", "duminică")];
+
+pub fn day(i: usize) -> &'static str {
+    t(DAYS[i].1)
+}
+
+pub fn day_short(i: usize) -> &'static str {
+    // English ones are the first two letters; pairs of a letter or two would be taken for other things.
+    if comun::lang::romanian() { DAYS[i].0 } else { day(i).get(..2).unwrap_or_default() }
+}
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Alarm {
@@ -61,16 +72,16 @@ impl Alarm {
 
     pub fn days_said(&self, local: i64) -> String {
         match self.days {
-            0 if self.is_on(local) => if self.once.div_euclid(DAY) == local.div_euclid(DAY) { "Azi" } else { "Mâine" }.into(),
-            0 => "O singură dată".into(),
-            0b111_1111 => "În fiecare zi".into(),
-            0b001_1111 => "De luni până vineri".into(),
-            0b110_0000 => "În weekend".into(),
+            0 if self.is_on(local) => if self.once.div_euclid(DAY) == local.div_euclid(DAY) { t("Azi") } else { t("Mâine") }.into(),
+            0 => t("O singură dată").into(),
+            0b111_1111 => t("În fiecare zi").into(),
+            0b001_1111 => t("De luni până vineri").into(),
+            0b110_0000 => t("În weekend").into(),
             d => {
-                let list: Vec<&str> = (0..7).filter(|i| d & (1 << i) != 0).map(|i| DAYS[i].1).collect();
+                let list: Vec<&str> = (0..7).filter(|i| d & (1 << i) != 0).map(day).collect();
                 let mut s = match list.split_last() {
                     Some((last, [])) => (*last).to_owned(),
-                    Some((last, rest)) => format!("{} și {last}", rest.join(", ")),
+                    Some((last, rest)) => f("{} și {}", &[&rest.join(", "), last]),
                     None => String::new(),
                 };
                 // The first letter, which may be more than one byte.
@@ -84,11 +95,11 @@ impl Alarm {
 }
 
 /// `2 ore`, `1 minut`, `20 de minute`.
-fn count(n: i64, one: &str, many: &str) -> String {
+fn count(n: i64, one: &str, few: String, many: String) -> String {
     match n {
         1 => one.to_owned(),
-        n if n == 0 || (1..20).contains(&(n % 100)) => format!("{n} {many}"),
-        n => format!("{n} de {many}"),
+        n if n == 0 || (1..20).contains(&(n % 100)) => few,
+        _ => many,
     }
 }
 
@@ -98,15 +109,18 @@ pub fn far(seconds: i64) -> String {
     let (d, h, m) = (m / 1440, m / 60 % 24, m % 60);
     let mut parts = vec![];
     if d > 0 {
-        parts.push(count(d, "o zi", "zile"));
+        parts.push(count(d, t("o zi"), f("{} zile", &[&d]), f("{} de zile", &[&d])));
     }
     if h > 0 {
-        parts.push(count(h, "o oră", "ore"));
+        parts.push(count(h, t("o oră"), f("{} ore", &[&h]), f("{} de ore", &[&h])));
     }
     if m > 0 && d == 0 {
-        parts.push(count(m, "un minut", "minute"));
+        parts.push(count(m, t("un minut"), f("{} minute", &[&m]), f("{} de minute", &[&m])));
     }
-    parts.join(" și ")
+    match parts.as_slice() {
+        [one, two] => f("{} și {}", &[one, two]),
+        _ => parts.concat(),
+    }
 }
 
 /// `1:05:09`, or `05:09` under an hour.
@@ -117,7 +131,8 @@ pub fn counted(seconds: i64) -> String {
 
 /// A stopwatch, to the hundredth.
 pub fn exact(ms: i64) -> String {
-    format!("{},{:02}", counted(ms / 1000), ms / 10 % 100)
+    let point = if comun::lang::romanian() { ',' } else { '.' };
+    format!("{}{point}{:02}", counted(ms / 1000), ms / 10 % 100)
 }
 
 /// What is kept between two starts of the program.
@@ -177,7 +192,7 @@ mod tests {
         assert_eq!(alarm(16, 30, 0).rings(NOW, 4), [NOW + 1800]);
         assert_eq!(alarm(16, 0, 0).rings(NOW, 4), [NOW + DAY]);
         assert_eq!(alarm(7, 0, 0).rings(NOW, 4), [NOW + 15 * 3600]);
-        assert_eq!(alarm(7, 0, 0).days_said(NOW), "Mâine");
+        assert_eq!(alarm(7, 0, 0).days_said(NOW), t("Mâine"));
         // After it rang it is off by itself.
         assert!(!alarm(16, 30, 0).is_on(NOW + 1801));
     }
@@ -193,13 +208,21 @@ mod tests {
 
     #[test]
     fn times_and_days_are_said_as_people_do() {
-        assert_eq!(far(3600 + 60), "o oră și un minut");
-        assert_eq!(far(20 * 60), "20 de minute");
-        assert_eq!(far(7 * 3600 + 19 * 60 + 1), "7 ore și 20 de minute");
-        assert_eq!(far(2 * DAY + 3600), "2 zile și o oră");
-        assert_eq!(alarm(7, 0, 0b000_0101).days_said(NOW), "Luni și miercuri");
-        assert_eq!(alarm(7, 0, 0b010_0000).days_said(NOW), "Sâmbătă");
-        assert_eq!((counted(65).as_str(), counted(3661).as_str(), exact(61_239).as_str()), ("01:05", "1:01:01", "01:01,23"));
+        let said = |ro, en| if comun::lang::romanian() { ro } else { en };
+        assert_eq!(far(3600 + 60), said("o oră și un minut", "1 hour and 1 minute"));
+        assert_eq!(far(20 * 60), said("20 de minute", "20 minutes"));
+        assert_eq!(far(7 * 3600 + 19 * 60 + 1), said("7 ore și 20 de minute", "7 hours and 20 minutes"));
+        assert_eq!(far(2 * DAY + 3600), said("2 zile și o oră", "2 days and 1 hour"));
+        assert_eq!(alarm(7, 0, 0b000_0101).days_said(NOW), said("Luni și miercuri", "Monday and Wednesday"));
+        assert_eq!(alarm(7, 0, 0b010_0000).days_said(NOW), said("Sâmbătă", "Saturday"));
+        assert_eq!((counted(65).as_str(), counted(3661).as_str(), exact(61_239).as_str()), ("01:05", "1:01:01", said("01:01,23", "01:01.23")));
+    }
+
+    /// Texts that stand in tables are not found by the check in `comun`, which looks for the calls of `t`.
+    #[test]
+    fn texts_in_tables_have_their_english() {
+        let missing: Vec<&str> = DAYS.iter().map(|d| d.1).chain(crate::Page::ALL.iter().map(|p| p.1)).filter(|ro| comun::lang::english(ro) == *ro).collect();
+        assert!(missing.is_empty(), "{missing:?}");
     }
 
     #[test]

@@ -1,0 +1,31 @@
+Închide
+Close
+
+Deschide altul
+Open another
+
+Deschide altul (Ctrl+Shift+T)
+Open another (Ctrl+Shift+T)
+
+Renunț
+Cancel
+
+Lipește
+Paste
+
+Fiecare rând pornește singur, ca o comandă.
+Each line runs on its own, as a command.
+
+Linia de comandă
+Command Prompt
+
+Nu am putut porni {}.
+Couldn't start {}.
+
+Lipești {} de rânduri?
+Paste {} lines?
+
+Lipești {} rânduri?
+Paste {} lines?
+
+

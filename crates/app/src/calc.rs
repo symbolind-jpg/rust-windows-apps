@@ -1,6 +1,8 @@
 //! The calculator: sums as people write them, with a comma or a point, `%` as in a shop
 //! ("200 + 19%" is 238).
 
+use comun::lang::romanian;
+
 struct Parser<'a> {
     s: &'a [u8],
     at: usize,
@@ -90,16 +92,26 @@ impl Parser<'_> {
 
 /// The result of `text`, or `None` while it is not a whole sum.
 pub fn solve(text: &str) -> Option<f64> {
-    let plain = text.replace(',', ".").replace(['×', 'x', 'X'], "*").replace(['÷', ':'], "/").replace('−', "-");
+    solve_in(text, romanian())
+}
+
+/// The comma starts the decimals in Romanian, and only parts the thousands in English.
+fn solve_in(text: &str, ro: bool) -> Option<f64> {
+    let plain = text.replace(',', if ro { "." } else { "" }).replace(['×', 'x', 'X'], "*").replace(['÷', ':'], "/").replace('−', "-");
     let mut p = Parser { s: plain.as_bytes(), at: 0 };
     let v = p.sum()?;
     (p.peek().is_none() && v.is_finite()).then_some(v)
 }
 
-/// A number as written in Romanian: 1.234,5.
+/// A number as people write it: 1.234,5 in Romanian, 1,234.5 in English.
 pub fn show(v: f64) -> String {
+    show_in(v, romanian())
+}
+
+fn show_in(v: f64, ro: bool) -> String {
+    let (thousands, decimals) = if ro { ('.', ',') } else { (',', '.') };
     if v.abs() >= 1e15 {
-        return format!("{v:e}").replace('.', ",");
+        return format!("{v:e}").replace('.', &decimals.to_string());
     }
     let s = format!("{:.8}", v.abs());
     let (whole, part) = s.split_once('.').unwrap_or((&s, ""));
@@ -107,20 +119,23 @@ pub fn show(v: f64) -> String {
     let mut out = String::new();
     for (i, c) in whole.chars().enumerate() {
         if i > 0 && (whole.len() - i) % 3 == 0 {
-            out.push('.');
+            out.push(thousands);
         }
         out.push(c);
     }
     if !part.is_empty() {
-        out.push(',');
+        out.push(decimals);
         out.push_str(part);
     }
     if v < 0. && out != "0" { format!("-{out}") } else { out }
 }
 
-/// The result as it goes back into the box: no dots, so it can be used in the next sum.
+/// The result as it goes back into the box: no thousands apart, so it can be used in the next sum.
 pub fn plain(v: f64) -> String {
-    show(v).replace('.', "")
+    plain_in(v, romanian())
+}
+fn plain_in(v: f64, ro: bool) -> String {
+    show_in(v, ro).replace(if ro { '.' } else { ',' }, "")
 }
 
 #[cfg(test)]
@@ -144,7 +159,7 @@ mod tests {
             ("(1+2", 3.),
             ("10-2-3", 5.),
         ] {
-            let got = solve(s).unwrap_or(f64::NAN);
+            let got = solve_in(s, true).unwrap_or(f64::NAN);
             assert!((got - v).abs() < 1e-9, "{s} = {got}, not {v}");
         }
         for s in ["", "2+", "1/0", "abc", "2)", "1.2.3"] {
@@ -153,11 +168,12 @@ mod tests {
     }
 
     #[test]
-    fn shown_the_romanian_way() {
-        assert_eq!(show(1234567.5), "1.234.567,5");
-        assert_eq!(show(-0.1 - 0.2), "-0,3");
+    fn shown_as_people_write() {
+        assert_eq!((show_in(1234567.5, true), show_in(1234567.5, false)), ("1.234.567,5".into(), "1,234,567.5".into()));
+        assert_eq!((show_in(-0.1 - 0.2, true), show_in(-0.1 - 0.2, false)), ("-0,3".into(), "-0.3".into()));
         assert_eq!(show(238.), "238");
-        assert_eq!(plain(1234.5), "1234,5");
+        assert_eq!((plain_in(1234.5, true), plain_in(1234.5, false)), ("1234,5".into(), "1234.5".into()));
         assert_eq!(solve(&plain(1234567.25)), Some(1234567.25));
+        assert_eq!(solve_in("1,234.5 + 1", false), Some(1235.5));
     }
 }

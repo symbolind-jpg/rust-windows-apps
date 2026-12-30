@@ -1,0 +1,1583 @@
+Ce lucrează acum
+What's running
+
+Sunet
+Sound
+
+Ecrane
+Displays
+
+Internet și Bluetooth
+Internet and Bluetooth
+
+Aspect
+Appearance
+
+Mouse și tastatură
+Mouse and keyboard
+
+Data și ora
+Date and time
+
+Notificări
+Notifications
+
+Cine te aude și te vede
+Privacy
+
+Imprimante
+Printers
+
+La pornire
+Startup apps
+
+Programe
+Apps
+
+Spațiu pe disc
+Storage
+
+Energie
+Power
+
+Actualizări
+Updates
+
+Despre calculator
+About this computer
+
+Mai multe
+More
+
+Renunță
+Cancel
+
+Lasă
+Cancel
+
+Lasă-l
+Keep it
+
+Păstrează
+Keep
+
+Pune la loc
+Go back
+
+Caută o setare
+Search settings
+
+Caută un program
+Search apps
+
+Scrie un calcul, de exemplu 200 + 19%
+Type a calculation, for example 200 + 19%
+
+Caută în listă
+Search the list
+
+Era deja curat.
+It was already clean.
+
+Am făcut loc: {}.
+Freed up {}.
+
+Coșul e gol.
+The Recycle Bin is empty.
+
+Windows nu a golit Coșul.
+Windows didn't empty the Recycle Bin.
+
+Gata, l-am pus.
+Done, it's set.
+
+Windows nu a primit imaginea asta.
+Windows didn't accept this picture.
+
+S-a pornit dezinstalarea. Lista se actualizează când e gata.
+Uninstalling has started. The list updates when it's done.
+
+N-am schimbat nimic.
+Nothing was changed.
+
+Nu s-a putut dezinstala: {}
+Couldn't uninstall: {}
+
+{} nu m-a lăsat să-l închid.
+{} couldn't be closed.
+
+Am închis {}.
+{} is closed.
+
+Ecranul nu primește asta.
+The display doesn't support this.
+
+Ecranele nu primesc asta.
+The displays don't support this.
+
+Se vede bine la {} × {}?
+Does it look right at {} × {}?
+
+Se vede bine la {} Hz?
+Does it look right at {} Hz?
+
+Închizi {}?
+Close {}?
+
+Se închide pe loc. Ce n-ai salvat în el se pierde.
+It closes right away. Anything you haven't saved in it is lost.
+
+Închide
+Close
+
+Închide {}
+Close {}
+
+Dezinstalezi {}?
+Uninstall {}?
+
+Programul se șterge de pe calculator. Ca să-l ai din nou, îl instalezi iar.
+The app is removed from this computer. To have it back, you install it again.
+
+Dezinstalează
+Uninstall
+
+Golești Coșul de reciclare?
+Empty the Recycle Bin?
+
+Ce e în el se șterge de tot și nu mai poate fi adus înapoi.
+Everything in it is deleted for good and can't be brought back.
+
+Golește
+Empty
+
+Dacă nu răspunzi, revine singur în {} secunde.
+If you don't answer, it goes back by itself. Seconds left: {}.
+
+Ce am găsit
+Search results
+
+Contul și parola
+Account and password
+
+Cum intri în calculator
+How you sign in to this computer
+
+Schimbă programul principal
+Default apps
+
+Pentru poze, filme, PDF, internet
+For photos, videos, PDF, internet
+
+Antivirus și firewall
+Antivirus and firewall
+
+Securitatea Windows
+Windows Security
+
+Adaugă o imprimantă
+Add a printer
+
+O caută și îi pune driverul Windows
+Windows finds it and sets it up
+
+Toate setările Windows
+All Windows settings
+
+Pentru ce e rar
+For the things you rarely need
+
+Boxele ecranului
+Display speakers
+
+Căști
+Headphones
+
+Boxe
+Speakers
+
+Nimic cu numele ăsta. Încearcă alt cuvânt.
+Nothing by that name. Try another word.
+
+Nimic cu numele ăsta.
+Nothing by that name.
+
+Se mișcă lejer
+Running smoothly
+
+Are de lucru
+Busy
+
+Trage tare
+Working hard
+
+Procesor
+Processor
+
+Memorie
+Memory
+
+{} din {}
+{} of {}
+
+primește; trimite {}
+download; upload {}
+
+Cine mănâncă cel mai mult
+What uses the most
+
+Mă uit…
+Looking…
+
+Nu văd boxe sau căști legate la calculator.
+No speakers or headphones are connected.
+
+Volumul general
+Main volume
+
+E pe mut
+Muted
+
+Pune sau scoate de pe mut
+Mute or unmute
+
+Pune sau scoate programul de pe mut
+Mute or unmute this app
+
+Pune sau scoate microfonul de pe mut
+Mute or unmute the microphone
+
+Sunetele Windows
+Windows sounds
+
+Se aude acum
+Playing now
+
+Unde se aude
+Output
+
+Fiecare program
+Volume for each app
+
+Culori
+Colors
+
+Programe întunecate
+Dark apps
+
+Folderele, setările și programele care știu
+Folders, settings and the apps that support it
+
+Bara întunecată
+Dark taskbar
+
+Bara de jos și Start
+The taskbar and Start
+
+Efecte
+Effects
+
+Efect de sticlă
+Transparency effects
+
+Se vede puțin prin ferestre
+You can see a little through windows
+
+Animații
+Animations
+
+Ferestrele se mișcă lin când se deschid
+Windows open with a smooth motion
+
+Imaginea de fundal
+Background
+
+Schimbă fundalul
+Change the background
+
+Alegi o poză din calculator
+Choose a picture from this computer
+
+Alege
+Choose
+
+Pune-l pe fundal
+Set as background
+
+Limba programelor
+Language of the apps
+
+Programele deschise se schimbă după ce le pornești din nou
+Open apps change after you start them again
+
+O pagină
+One page
+
+Cât de repede merge săgeata
+Pointer speed
+
+Încet
+Slow
+
+Repede
+Fast
+
+Câte rânduri sare rotița
+Lines to scroll at a time
+
+Săgeata accelerează singură
+Pointer acceleration
+
+Oprit e mai exact, mai ales în jocuri
+Off is more precise, especially in games
+
+Pentru stângaci
+Left-handed
+
+Schimbă butoanele între ele
+Swaps the two buttons
+
+Tastatură
+Keyboard
+
+Ce se întâmplă când ții o tastă apăsată
+What happens when you hold a key down
+
+Cât de repede se repetă litera
+Key repeat rate
+
+Cât așteaptă până începe
+Delay until repeat
+
+Mult
+A lot
+
+Puțin
+A little
+
+Programele te pot anunța
+Apps can notify you
+
+Nimeni nu te anunță de nimic
+Nothing notifies you
+
+Cine are voie
+Allowed apps
+
+Niciun program nu te-a anunțat încă.
+No app has notified you yet.
+
+Microfon
+Microphone
+
+Cine te aude
+Who can hear you
+
+Cameră
+Camera
+
+Cine te vede
+Who can see you
+
+Locație
+Location
+
+Cine știe unde ești
+Who knows where you are
+
+Folosit chiar acum
+In use right now
+
+Nefolosit
+Not used
+
+Programele au voie
+Apps are allowed
+
+Nimeni nu are voie
+No app is allowed
+
+Folosit azi
+Used today
+
+Folosit ieri
+Used yesterday
+
+Folosit acum {} zile
+Used {} days ago
+
+Folosit acum {} de zile
+Used {} days ago
+
+Folosit acum {} luni
+Used {} months ago
+
+Salvează ca PDF
+Save as PDF
+
+Nu e o imprimantă, face un fișier
+Not a printer, it makes a file
+
+Trimite paginile în OneNote
+Sends the pages to OneNote
+
+Aici se tipărește de obicei
+Your default printer
+
+Ce așteaptă
+What's waiting
+
+Fă-o principală
+Set as default
+
+Windows nu m-a lăsat să schimb asta.
+Windows didn't allow this change.
+
+Nicio imprimantă.
+No printers.
+
+O caută Windows-ul
+Windows looks for it
+
+Se schimbă doar ca administrator, din Task Manager
+Only an administrator can change it, in Task Manager
+
+Niciunul.
+None.
+
+Pornesc singure cu Windows
+Start with Windows
+
+Cu cât sunt mai puține, cu atât pornește mai repede calculatorul
+The fewer there are, the faster the computer starts
+
+Oprite
+Turned off
+
+Le pornești tu când ai nevoie
+You open them when you need them
+
+Vezi în Windows
+See in Windows
+
+Joc din Steam
+Steam game
+
+Niciun program cu numele ăsta.
+No app by that name.
+
+Discul {}:
+Drive {}:
+
+Liber {} din {}
+{} free of {}
+
+Ce ocupă loc
+What takes up space
+
+Aproape nimic
+Almost nothing
+
+Fă loc
+Free up space
+
+Fișiere temporare
+Temporary files
+
+{} · doar ce nu s-a mai atins de o săptămână
+{} · only files untouched for a week
+
+Curăț…
+Cleaning…
+
+Curăță
+Clean up
+
+Coșul de reciclare
+Recycle Bin
+
+Gol
+Empty
+
+{} · {} în el
+{} · {} inside
+
+Echilibrat
+Balanced
+
+Repede când e nevoie, liniștit în rest
+Fast when needed, quiet the rest of the time
+
+Performanță
+High performance
+
+Consumă mai mult
+Uses more power
+
+Performanță maximă
+Ultimate performance
+
+Cel mai rapid, consumă cel mai mult
+The fastest, uses the most power
+
+Economic
+Power saver
+
+Mai lent, consumă puțin
+Slower, uses little power
+
+Cât de tare lucrează
+Power plan
+
+Pauză, la priză
+Sleep, when plugged in
+
+Pauză, pe baterie
+Sleep, on battery
+
+Niciodată
+Never
+
+1 oră
+1 hour
+
+{} ore
+{} hours
+
+Se stinge ecranul
+Turn off the display
+
+Dacă nu atingi nimic
+When you don't touch anything
+
+Adoarme calculatorul
+Put the computer to sleep
+
+Se oprește și ce lucrează în el
+Whatever is running stops too
+
+Calculele de până acum
+Earlier calculations
+
+Semnal foarte bun
+Excellent signal
+
+Semnal bun
+Good signal
+
+Semnal slab
+Weak signal
+
+Semnal foarte slab
+Very weak signal
+
+Oprești Bluetooth?
+Stop using Bluetooth?
+
+{} merge prin Bluetooth și n-o să mai răspundă. Ai nevoie de un mouse cu fir ca să-l pornești la loc.
+{} works over Bluetooth and will stop responding. You'll need a wired mouse to turn it back on.
+
+Oprește
+Stop
+
+Ești legat la {}.
+You're connected to {}.
+
+Nu mai văd rețeaua {}.
+The network {} is no longer in range.
+
+{} nu te-a primit. Verifică parola.
+{} didn't let you in. Check the password.
+
+Nu m-am putut lega la {}.
+Couldn't connect to {}.
+
+{} cere un cont
+{} needs an account
+
+E o rețea de firmă sau de școală: vrea nume și parolă, uneori și un certificat. Pentru ea se deschide lista Windows.
+This is a work or school network: it wants a user name and a password, sometimes a certificate too. The Windows list opens for it.
+
+Parola
+Password
+
+Parola pentru {}
+Password for {}
+
+Are cel puțin 8 caractere. O ține minte Windows, nu programul ăsta.
+It has at least 8 characters. Windows remembers it, not this app.
+
+Leagă-te
+Connect
+
+Nicio legătură
+Not connected
+
+Prin Wi-Fi
+Over Wi-Fi
+
+Prin cablu
+Over cable
+
+Merge
+Working
+
+Nu merge
+Not working
+
+Copiază adresa
+Copy the address
+
+Am copiat adresa.
+Address copied.
+
+Adresa (IP): {}
+IP address: {}
+
+Routerul: {} · DNS: {}
+Router: {} · DNS: {}
+
+Viteza legăturii
+Link speed
+
+Până la router; internetul poate fi mai lent
+Up to the router; the internet may be slower
+
+Mod avion
+Airplane mode
+
+Oprește Wi-Fi și Bluetooth deodată
+Turns off Wi-Fi and Bluetooth together
+
+Pornit
+On
+
+Oprit
+Off
+
+Nu văd rețelele din jur
+Can't see the networks nearby
+
+Windows le arată doar cu locația pornită
+Windows shows them only when location is on
+
+Vezi permisiunile
+See permissions
+
+Nu văd nicio rețea în jur.
+No networks nearby.
+
+Încă {}
+{} more
+
+Caută din nou
+Search again
+
+Caut rețele…
+Searching for networks…
+
+Rețele din jur
+Networks nearby
+
+Lista se face singură la loc din când în când
+The list refreshes by itself from time to time
+
+Uită {}
+Forget {}
+
+Uiți rețeaua {}?
+Forget the network {}?
+
+Data viitoare îți cere din nou parola.
+Next time it asks for the password again.
+
+Uită
+Forget
+
+Am uitat-o.
+Network forgotten.
+
+Windows nu m-a lăsat s-o uit.
+Windows didn't allow forgetting it.
+
+Rețele știute
+Known networks
+
+La astea se leagă singur, fără să mai ceară parola
+The computer connects to these by itself, without asking for the password
+
+Mă leg…
+Connecting…
+
+Legat · {}
+Connected · {}
+
+Știu parola · {}
+Password saved · {}
+
+Cu parolă · {}
+Needs a password · {}
+
+Fără parolă · {}
+Open, no password · {}
+
+Dezleagă-te
+Disconnect
+
+Te legi la {}?
+Connect to {}?
+
+Rețeaua nu are parolă: oricine e pe ea poate încerca să vadă ce faci. Pentru bancă sau parole, mai bine alta.
+This network has no password: anyone on it can try to see what you do. For banking or passwords, use another one.
+
+Scrie {} pe {}
+Type {} on {}
+
+Apoi apasă Enter pe el.
+Then press Enter on it.
+
+Gata
+Done
+
+Pe {} scrie {}?
+Does {} show {}?
+
+Dacă numărul e altul, e alt aparat: nu-l lega.
+If the number is different, it's another device: don't connect it.
+
+Da, același
+Yes, the same
+
+Codul
+Code
+
+Codul pentru {}
+Code for {}
+
+E scris pe aparat sau în cartea lui. De obicei 0000 sau 1234.
+It's written on the device or in its manual. Usually 0000 or 1234.
+
+Leagă
+Connect
+
+{} e adăugat.
+{} is added.
+
+{} nu e gata. Ține-l aproape, în modul de căutare.
+{} isn't ready. Keep it close, in pairing mode.
+
+{} a refuzat, sau codul nu era bun.
+{} refused, or the code was wrong.
+
+Nu am reușit să adaug {}.
+Couldn't add {}.
+
+Lucrez…
+Working…
+
+Legat · baterie {}%
+Connected · battery {}%
+
+Legat
+Connected
+
+Nu e legat
+Not connected
+
+Nu e legat · se leagă singur când îl pornești
+Not connected · connects by itself when you turn it on
+
+Dezleagă
+Disconnect
+
+Nu s-a putut dezlega.
+Couldn't disconnect.
+
+Nu răspunde. Pornește-l și ține-l aproape.
+It doesn't respond. Turn it on and keep it close.
+
+Scoate {}
+Remove {}
+
+Scoți {}?
+Remove {}?
+
+Ca să-l folosești din nou, îl adaugi iar.
+To use it again, you add it again.
+
+Scoate
+Remove
+
+L-am scos.
+Removed.
+
+Windows nu m-a lăsat să-l scot.
+Windows didn't allow removing it.
+
+Caut…
+Searching…
+
+Caută
+Search
+
+Adaugă un aparat
+Add a device
+
+Pune-l întâi în modul de căutare: de obicei ții apăsat butonul lui
+First put it in pairing mode: usually you hold down its button
+
+Se leagă…
+Connecting…
+
+Adaugă
+Add
+
+N-am găsit nimic nou. E pornit și în modul de căutare?
+Nothing new found. Is it on, and in pairing mode?
+
+În jur
+Nearby
+
+o zi
+1 day
+
+{} zile
+{} days
+
+o oră
+1 hour
+
+un minut
+1 minute
+
+{} minute
+{} minutes
+
+{} și {}
+{} and {}
+
+Și încă {}. Scrie câteva litere ca să le găsești.
+And {} more. Type a few letters to find them.
+
+O pui la loc oricând, tot de aici.
+You can add it back here at any time.
+
+Am scos-o.
+Layout removed.
+
+Windows nu m-a lăsat s-o scot.
+Windows didn't allow removing this layout.
+
+Limbi de scris
+Typing languages
+
+Treci de la una la alta cu tasta Windows și spațiu
+Switch between them with the Windows key and Space
+
+Altă limbă sau altă așezare a literelor
+Another language or keyboard layout
+
+Alege ce adaugi
+Choose what to add
+
+O ai deja.
+You already have it.
+
+Am adăugat-o.
+Layout added.
+
+Windows nu m-a lăsat s-o adaug.
+Windows didn't allow adding this layout.
+
+Nimic
+None
+
+Cu ce se deschid
+What opens what
+
+Doar în Windows
+Only in Windows
+
+Parolele, siguranța și driverele le ține Windows în ferestrele lui, ca să nu le schimbe un program în locul tău
+Windows keeps passwords, security and drivers in its own windows, so no app can change them for you
+
+Înapoi
+Back
+
+sub 1 MB
+under 1 MB
+
+Apasă pe un folder ca să vezi ce e în el
+Click a folder to see what's in it
+
+Încă socotesc…
+Still adding up…
+
+E gol, sau Windows nu mă lasă să mă uit.
+It's empty, or Windows doesn't allow looking inside.
+
+Numele calculatorului
+Computer name
+
+{}, {} fire
+{}, {} threads
+
+Placa video
+Graphics card
+
+Placa de bază
+Motherboard
+
+Versiunea exactă
+Exact version
+
+Copiază tot
+Copy all
+
+Am copiat. Îl lipești unde ai nevoie.
+Copied. Paste it where you need it.
+
+Pentru cine te ajută cu calculatorul
+For whoever helps you with the computer
+
+Toate rândurile de sus, ca text
+Everything above, as text
+
+Pornit de {}
+On for {}
+
+Microfonul nu se lasă ascultat. Vezi la „Cine te aude și te vede” dacă programele au voie.
+Can't listen to the microphone. Check under “Privacy” that apps are allowed to use it.
+
+Încearcă
+Try it
+
+Cât de tare te aude
+Microphone volume
+
+Te aude?
+Can it hear you?
+
+Vorbește și uită-te la linie. Nu se înregistrează nimic
+Speak and watch the line. Nothing is recorded
+
+Se vede cum trebuie?
+Does it look right?
+
+Cum stau ecranele
+Arrangement
+
+Amândouă
+Both
+
+La fel pe amândouă
+Same on both
+
+Doar primul
+First only
+
+Doar al doilea
+Second only
+
+Care merg
+Which ones are on
+
+Ecranul {}
+Display {}
+
+Ecranul {} (principal)
+Display {} (main)
+
+Ecran
+Display
+
+Fă-l principal
+Make it the main one
+
+E bine așa?
+Is this right?
+
+Rezoluție
+Resolution
+
+Prima e cea mai clară
+The first one is the sharpest
+
+Se citește bine la {}%?
+Easy to read at {}%?
+
+Mărimea textului
+Text size
+
+Luminozitate
+Brightness
+
+Cât de lin se mișcă
+Refresh rate
+
+Acum {} de imagini pe secundă (Hz)
+Now {} pictures per second (Hz)
+
+În stânga
+On the left
+
+În dreapta
+On the right
+
+Deasupra
+Above
+
+Dedesubt
+Below
+
+Mouse-ul trece bine dintr-un ecran în altul?
+Does the mouse move well from one display to the other?
+
+Unde stă pe birou
+Where it sits on the desk
+
+Față de celelalte ecrane
+Next to the other displays
+
+Pe verticală
+Portrait
+
+Răsturnat
+Upside down
+
+Vertical invers
+Portrait, flipped
+
+Cum e întors
+Orientation
+
+Culorile arată bine?
+Do the colors look right?
+
+Culori HDR
+HDR colors
+
+Mai multă lumină și culoare în filme și jocuri care știu
+More light and color in videos and games that support it
+
+Lumină de noapte
+Night light
+
+Culori mai calde seara, mai blânde cu ochii
+Warmer colors in the evening, easier on the eyes
+
+Se schimbă din Windows
+Change it in Windows
+
+Pe calculatorul ăsta e ținută altfel decât știu eu
+This computer keeps it in a way this app doesn't know
+
+Pornită acum
+On now
+
+Oprită acum
+Off now
+
+Cât de caldă
+How warm
+
+Se vede pe ecran cât timp e pornită
+You see it on the screen while it's on
+
+Pornește singură
+Turn on by itself
+
+La apus
+At sunset
+
+La ore fixe
+At set hours
+
+Când
+When
+
+După soare; Windows trebuie să știe unde ești
+Follows the sun; Windows needs to know where you are
+
+Pornește la
+Turns on at
+
+Se oprește la
+Turns off at
+
+Windows nu a reușit.
+Windows couldn't do it.
+
+Schimbă
+Change
+
+Fusul orar
+Time zone
+
+Fusul orar se schimbă singur
+The time zone changes by itself
+
+Fusul orar se schimbă singur de acum.
+The time zone changes by itself from now on.
+
+Fusul orar rămâne cum îl alegi tu.
+The time zone stays the way you set it.
+
+Se schimbă singur când călătorești
+Changes by itself when you travel
+
+Are nevoie de locație. Windows cere voie de administrator
+Needs your location. Windows asks for administrator permission
+
+Ora de pe internet
+Time from the internet
+
+Ora se ia de pe internet.
+The time now comes from the internet.
+
+Ora nu se mai ia de pe internet.
+The time no longer comes from the internet.
+
+Oprești ora de pe internet?
+Stop getting the time from the internet?
+
+Ceasul rămâne în urmă încet, iar unele pagini de internet nu se mai deschid când ora e greșită.
+The clock slowly falls behind, and some websites don't open when the time is wrong.
+
+De la {}. Windows cere voie de administrator
+From {}. Windows asks for administrator permission
+
+Windows cere voie de administrator
+Windows asks for administrator permission
+
+Potrivește ceasul acum
+Set the clock now
+
+Dacă a rămas în urmă sau a luat-o înainte
+If it has fallen behind or run ahead
+
+Aștept…
+Waiting…
+
+Potrivește
+Sync now
+
+Ceasul e potrivit.
+The clock is set.
+
+Alege fusul orar
+Choose a time zone
+
+Am schimbat fusul orar.
+Time zone changed.
+
+Luni
+Monday
+
+Sâmbătă
+Saturday
+
+Duminică
+Sunday
+
+Cum se scriu
+Format
+
+Ora
+Time
+
+Săptămâna începe
+First day of the week
+
+{} ianuarie
+January {}
+
+{} februarie
+February {}
+
+{} martie
+March {}
+
+{} aprilie
+April {}
+
+{} mai
+May {}
+
+{} iunie
+June {}
+
+{} iulie
+July {}
+
+{} august
+August {}
+
+{} septembrie
+September {}
+
+{} octombrie
+October {}
+
+{} noiembrie
+November {}
+
+{} decembrie
+December {}
+
+O actualizare așteaptă
+1 update is waiting
+
+{} actualizări așteaptă
+{} updates are waiting
+
+{} de actualizări așteaptă
+{} updates are waiting
+
+Instalezi actualizarea?
+Install the update?
+
+Instalezi {} actualizări?
+Install {} updates?
+
+Prin instalare accepți și termenii Microsoft pentru ele.
+By installing you also accept Microsoft's terms for them.
+
+Poate dura și o jumătate de oră. Lucrezi în continuare, dar nu opri calculatorul. Windows cere voie de administrator.
+It can take up to half an hour. You can keep working, but don't turn off the computer. Windows asks for administrator permission.
+
+Instalează
+Install
+
+Gata, sunt instalate.
+Done, they're installed.
+
+Gata. Se termină la repornire.
+Done. It finishes when you restart.
+
+Nu s-au instalat toate. Încearcă din nou mai târziu.
+Not all of them were installed. Try again later.
+
+N-am instalat nimic.
+Nothing was installed.
+
+Actualizările vin din nou singure.
+Updates come by themselves again.
+
+Actualizările sunt în pauză.
+Updates are paused.
+
+Se instalează {} din {}
+Installing {} of {}
+
+Poate dura. Nu opri calculatorul
+This can take a while. Don't turn off the computer
+
+Se descarcă {} din {}
+Downloading {} of {}
+
+Poți lucra mai departe
+You can keep working
+
+Aștept voia de administrator…
+Waiting for administrator permission…
+
+Caut actualizări…
+Checking for updates…
+
+Poate dura un minut
+It can take a minute
+
+Nu am putut căuta
+Couldn't check for updates
+
+Ai internet? Windows a răspuns {}
+Are you online? Windows answered {}
+
+Windows e la zi
+Windows is up to date
+
+Așteaptă o repornire
+Restart needed
+
+Unele actualizări se termină când pornește din nou
+Some updates finish when the computer starts again
+
+Repornește
+Restart
+
+Repornești calculatorul?
+Restart the computer?
+
+Salvează întâi ce ai deschis: programele se închid.
+Save what you have open first: the apps will close.
+
+La alegere
+Optional
+
+Drivere și probe. Nu ai nevoie de ele dacă totul merge
+Drivers and previews. You don't need them if everything works
+
+Întreabă ceva la instalare: se pune din fereastra Windows
+It asks something while installing: install it from the Windows page
+
+Descărcată deja
+Already downloaded
+
+Cel mult {}
+At most {}
+
+Doar asta
+Only this one
+
+Fără pauză
+No pause
+
+O săptămână
+1 week
+
+Câte săptămâni să nu vină nimic. Windows cere voie de administrator
+How many weeks without updates. Windows asks for administrator permission
+
+În pauză până pe {}
+Paused until {}
+
+Pauză
+Pause
+
+Lasă-le pe mai târziu
+Leave them for later
+
+Nu se știe
+Unknown
+
+Siguranță
+Security
+
+Aici doar se văd. De schimbat se schimbă numai din fereastra Windows, ca să nu le poată opri un program
+You only see them here. They can be changed only in Windows' own window, so that no app can turn them off
+
+Verifică fișierele
+Checks your files
+
+Ține străinii departe de calculator
+Keeps strangers away from the computer
+
+Întrebarea de administrator
+Administrator prompt
+
+Un program nu schimbă Windows fără să te întrebe
+No app changes Windows without asking you
+
+Deschide Securitatea Windows
+Open Windows Security
+
+Fișiere mai mici
+Smaller files
+
+Pagini de internet
+Web pages
+
+Linkurile din orice program
+Links from any app
+
+Scris un e-mail
+Writing an e-mail
+
+Când apeși pe o adresă de e-mail
+When you click an e-mail address
+
+Poze
+Pictures
+
+Imagini
+Images
+
+Filme
+Videos
+
+Muzică
+Music
+
+Text simplu
+Plain text
+
+Documente Word
+Word documents
+
+Tabele Excel
+Excel spreadsheets
+
+Arhive
+Zip files
+
+Securitate Windows (iconița)
+Windows Security (icon)
+
+Realtek, sunetul plăcii de bază
+Realtek, built-in sound
+
+AMD, curăță zgomotul microfonului
+AMD, microphone noise removal
+
+Claude, sesiunile de lucru
+Claude, work sessions
+
+Fiecare conversație deschisă
+Every open conversation
+
+Emulatorul de Android
+Android emulator
+
+Telefonul de probă pentru aplicație
+The test phone for the app
+
+Bara de jos
+The taskbar
+
+Folderele tale
+Your folders
+
+Fereastra asta
+This window
+
+Pozele tale
+Your photos
+
+Notițele tale
+Your notes
+
+PDF-uri
+PDFs
+
+Capturi și tastele rapide
+Screenshots and shortcuts
+
+Alarme
+Alarms
+
+Reportofonul
+Voice recorder
+
+Terminalul
+The terminal
+
+Bilețelele de pe ecran
+The sticky notes on the screen
+
+Calendarul
+The calendar
+
+Control de la distanță
+Remote control
+
+Widget-urile de pe desktop
+Desktop widgets
+
+Asistentul
+The assistant
+
+Browserul
+Web browser
+
+Browserul Windows
+Windows' web browser
+
+Pagini web în alte programe
+Web pages inside other apps
+
+Folosit de WhatsApp și de altele
+Used by WhatsApp and others
+
+Mesaje
+Messages
+
+Mesaje și voce
+Messages and voice
+
+Rulează site-uri și unelte de lucru
+Runs websites and work tools
+
+Rulează un script
+Runs a script
+
+Baza de date pentru lucru
+The database for work
+
+Linux în Windows
+Linux in Windows
+
+Folosit de Docker
+Used by Docker
+
+Desktopul Windows
+Windows desktop
+
+Iconițele de pe desktop
+The icons on the desktop
+
+Ecranul Windows
+Windows display
+
+Desenează tot ce vezi
+Draws everything you see
+
+Servicii Windows
+Windows services
+
+Multe lucruri mici, împreună
+Many small things, together
+
+Antivirusul Windows
+Windows antivirus
+
+Căutarea Windows
+Windows search
+
+Ține minte unde sunt fișierele
+Remembers where your files are
+
+Piese ale ferestrelor
+Parts of the windows
+
+Tastatura Windows
+Windows keyboard
+
+Emoji și scris
+Emoji and typing
+
+Limbile de scris
+Typing languages
+
+Sunetul Windows
+Windows sound
+
+Trece sunetul spre boxe
+Sends the sound to the speakers
+
+Mouse și tastatură Logitech
+Logitech mouse and keyboard
+
+Căștile și luminile Razer
+Razer headphones and lights
+
+Scrie ce dictezi
+Types what you dictate
+
+Jocuri
+Games
+
+Comenzi
+Commands
+
+Cod
+Code
+
+Construiește un program
+Builds a program
+
+Alege o poză pentru fundal
+Choose a picture for the background
+
+Filme și muzică
+Video and music

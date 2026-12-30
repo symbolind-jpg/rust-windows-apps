@@ -1,0 +1,200 @@
+luni
+Monday
+
+marți
+Tuesday
+
+miercuri
+Wednesday
+
+joi
+Thursday
+
+vineri
+Friday
+
+sâmbătă
+Saturday
+
+duminică
+Sunday
+
+ianuarie
+January
+
+februarie
+February
+
+martie
+March
+
+aprilie
+April
+
+mai
+May
+
+iunie
+June
+
+iulie
+July
+
+august
+August
+
+septembrie
+September
+
+octombrie
+October
+
+noiembrie
+November
+
+decembrie
+December
+
+Vinerea Mare
+Good Friday
+
+Paștele
+Easter
+
+Rusaliile
+Pentecost
+
+Anul Nou
+New Year
+
+Boboteaza
+Epiphany
+
+Sfântul Ion
+Saint John
+
+Unirea
+Union Day
+
+Ziua Muncii
+Labour Day
+
+Ziua Copilului
+Children's Day
+
+Sfânta Maria
+Saint Mary
+
+Sfântul Andrei
+Saint Andrew
+
+Ziua Națională
+National Day
+
+Crăciunul
+Christmas
+
+O dată
+Once
+
+Săptămânal
+Weekly
+
+Lunar
+Monthly
+
+Anual
+Yearly
+
+Nu
+No
+
+La oră
+At the time
+
+15 min
+15 min
+
+O oră
+1 hour
+
+O zi
+1 day
+
+Toată ziua
+All day
+
+Mâine, la {}
+Tomorrow at {}
+
+Azi, la {}
+Today at {}
+
+Azi
+Today
+
+Mâine
+Tomorrow
+
+Ieri
+Yesterday
+
+Bine
+OK
+
+14:30 Dentist
+14:30 Dentist
+
+Nu pot citi fișierul calendarului, așa că nu scriu peste el.
+I can't read the calendar file, so I won't write over it.
+
+Windows nu mă lasă să te anunț. Vezi notificările în Settings.
+Windows does not let me remind you. See notifications in Settings.
+
+Nu am putut salva calendarul.
+The calendar could not be saved.
+
+încă {}
+{} more
+
+Peste {} zile
+In {} days
+
+Peste {} de zile
+In {} days
+
+Acum {} zile
+{} days ago
+
+Acum {} de zile
+{} days ago
+
+te anunț
+reminder
+
+Șterge
+Delete
+
+Nimic în ziua asta
+Nothing on this day
+
+Te anunț înainte
+Remind me before
+
+Se repetă
+Repeats
+
+Adaugă
+Add
+
+Salvează
+Save
+
+Renunță
+Cancel
+
+Luna trecută
+Previous month
+
+Luna viitoare
+Next month

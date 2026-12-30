@@ -31,12 +31,34 @@ pub trait ChromeExt: InteractiveElement + Sized {
         #[cfg(not(windows))]
         let this = drive_area(self, area);
         #[cfg(windows)]
-        let this = self;
+        let this = own_title_menu(self, area);
         this.window_control_area(area)
     }
 }
 
 impl<E: InteractiveElement> ChromeExt for E {}
+
+/// What a press of the right button on the title bar opens, at the point given. Keeping the
+/// system's own menu away is the app's part.
+#[derive(Clone, Copy)]
+pub struct TitleMenu(pub fn(gpui::Point<gpui::Pixels>, &mut gpui::Window, &mut gpui::App));
+
+impl gpui::Global for TitleMenu {}
+
+#[cfg(windows)]
+fn own_title_menu<E: InteractiveElement>(element: E, area: WindowControlArea) -> E {
+    use gpui::MouseButton;
+    if area != WindowControlArea::Drag {
+        return element;
+    }
+    element.on_mouse_down(MouseButton::Right, |e, window, cx| {
+        if let Some(menu) = cx.try_global::<TitleMenu>().copied() {
+            window.prevent_default();
+            cx.stop_propagation();
+            (menu.0)(e.position, window, cx);
+        }
+    })
+}
 
 /// The window decorations to ask for when opening a window: Arke draws its own title bar.
 /// Windows ignores the request (its frame keeps only the border and the snap layouts).

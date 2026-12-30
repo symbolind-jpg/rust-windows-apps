@@ -14,6 +14,7 @@ use arke_ui::keynav;
 use arke_ui::motion;
 use arke_ui::text_input::{self, EditCommand, InputEvent, TextInput};
 use arke_ui::theme::{self, UiFont as _};
+use comun::menu;
 use gpui::{AnyElement, App, Context, Entity, ExternalPaths, Focusable as _, KeyDownEvent, SharedString, Window, WindowControlArea, div, prelude::*, px, size, svg};
 use smooth_platform::util;
 use windows::Win32::System::Registry::HKEY_CURRENT_USER;
@@ -50,6 +51,7 @@ struct File {
 }
 
 struct Notes {
+    menu: Option<menu::Menu<Self>>,
     dir: PathBuf,
     editor: Entity<Editor>,
     search: Entity<TextInput>,
@@ -74,7 +76,7 @@ fn file_name(p: &Path) -> String {
 fn folder() -> PathBuf {
     let shell = r"Software\Microsoft\Windows\CurrentVersion\Explorer\Shell Folders";
     let documents = util::reg_text(HKEY_CURRENT_USER, shell, "Personal").map(PathBuf::from).filter(|p| p.is_dir());
-    documents.or_else(|| Some(PathBuf::from(std::env::var_os("USERPROFILE")?).join("Documents"))).unwrap_or_default().join("Notițe")
+    documents.or_else(|| Some(PathBuf::from(std::env::var_os("USERPROFILE")?).join("Documents"))).map(|d| comun::disk::ours(&d, "Notițe")).unwrap_or_default()
 }
 
 impl Notes {
@@ -86,7 +88,7 @@ impl Notes {
         let editor = cx.new(|cx| Editor::new(letters, window, cx));
         let open = open.map(|p| std::path::absolute(&p).unwrap_or(p));
         let outside = open.as_ref().is_some_and(|p| p.parent() != Some(&dir));
-        let search = cx.new(|cx| TextInput::new(if outside { "Caută în text" } else { "Caută" }, cx).key_stop());
+        let search = cx.new(|cx| TextInput::new(if outside { comun::t("Caută în text") } else { comun::t("Caută") }, cx).key_stop());
         cx.subscribe_in(&editor, window, |this, _, e: &EditorEvent, _, cx| match e {
             EditorEvent::Changed => this.changed(cx),
             EditorEvent::Resized => {
@@ -149,7 +151,7 @@ impl Notes {
             })
             .unwrap_or(true)
         });
-        let mut this = Self { dir, editor, search, notes: vec![], current: None, named: true, file: None, dirty: false, turn: 0, ask: None, note: None, note_at: 0 };
+        let mut this = Self { dir, editor, search, notes: vec![], current: None, named: true, file: None, dirty: false, turn: 0, ask: None, note: None, note_at: 0, menu: None };
         match open.filter(|_| outside) {
             Some(path) => this.open_file(path, false, window, cx),
             None => {
@@ -170,9 +172,9 @@ impl Notes {
                 text = t;
                 (file.form, file.when) = (form, when);
             }
-            Opened::TooLarge => file.trouble = Some("Fișierul e prea mare pentru notițe."),
-            Opened::NotText => file.trouble = Some("Fișierul ăsta nu e text."),
-            Opened::Missing => file.trouble = Some("Nu găsesc fișierul ăsta."),
+            Opened::TooLarge => file.trouble = Some(comun::t("Fișierul e prea mare pentru notițe.")),
+            Opened::NotText => file.trouble = Some(comun::t("Fișierul ăsta nu e text.")),
+            Opened::Missing => file.trouble = Some(comun::t("Nu găsesc fișierul ăsta.")),
         }
         let mono = !file.path.extension().is_some_and(|e| e.eq_ignore_ascii_case("txt") || e.eq_ignore_ascii_case("md"));
         self.editor.update(cx, |e, cx| e.open(text, false, mono, "", keep, cx));
@@ -191,7 +193,7 @@ impl Notes {
         let text = note.map(|n| n.text).unwrap_or_default();
         let what = self.search.read(cx).text().to_owned();
         self.editor.update(cx, |e, cx| {
-            e.open(text, true, false, "Scrie ceva…", false, cx);
+            e.open(text, true, false, comun::t("Scrie ceva…"), false, cx);
             e.look_for(&what, cx);
         });
         self.dirty = false;
@@ -255,7 +257,7 @@ impl Notes {
             return None;
         }
         if std::fs::create_dir_all(&self.dir).is_err() {
-            return Some("Nu pot scrie în Documente, deci n-am salvat.");
+            return Some(comun::t("Nu pot scrie în Documente, deci n-am salvat."));
         }
         let mut say = None;
         let mut form = old.map_or_else(Form::default, |i| self.notes[i].form);
@@ -267,7 +269,7 @@ impl Notes {
         {
             if let Opened::Text(theirs, f, when) = store::open(&self.notes[i].path) {
                 if theirs != text {
-                    say = Some("Notița s-a schimbat și în alt program. Am păstrat amândouă variantele.");
+                    say = Some(comun::t("Notița s-a schimbat și în alt program. Am păstrat amândouă variantele."));
                     path = None;
                 }
                 (self.notes[i].text, self.notes[i].form, self.notes[i].when) = (theirs, f, when);
@@ -278,7 +280,7 @@ impl Notes {
         let fresh = path.is_none();
         let mut to = path.unwrap_or_else(|| store::free(&self.dir, &wanted));
         if comun::disk::replace(&to, &store::encode(text, form)).is_err() {
-            return Some("N-am putut salva notița. Mai încerc când scrii.");
+            return Some(comun::t("N-am putut salva notița. Mai încerc când scrii."));
         }
         if !fresh && self.named && !store::named_after(&to, text) {
             let new = store::free(&self.dir, &wanted);
@@ -324,7 +326,7 @@ impl Notes {
             match self.notes.iter().find(|n| n.path == p) {
                 Some(n) if n.text != self.editor.read(cx).doc.text() => {
                     let text = n.text.clone();
-                    self.editor.update(cx, |e, cx| e.open(text, true, false, "Scrie ceva…", true, cx));
+                    self.editor.update(cx, |e, cx| e.open(text, true, false, comun::t("Scrie ceva…"), true, cx));
                 }
                 Some(_) => {}
                 // Gone from the folder: what is on the screen stays until something else is opened.
@@ -347,12 +349,12 @@ impl Notes {
             return false;
         }
         if comun::disk::replace(&f.path, &store::encode(&text, f.form)).is_err() {
-            self.say("N-am putut salva. Poate fișierul e doar de citit sau e deschis în alt program.", cx);
+            self.say(comun::t("N-am putut salva. Poate fișierul e doar de citit sau e deschis în alt program."), cx);
             return false;
         }
         f.when = store::changed(&f.path);
         self.dirty = false;
-        self.say("Am salvat.", cx);
+        self.say(comun::t("Am salvat."), cx);
         true
     }
 
@@ -364,7 +366,7 @@ impl Notes {
             let at = p.clone();
             let done = std::thread::spawn(move || comun::disk::recycle(&at).is_ok()).join().unwrap_or(false);
             if !done {
-                self.say("Notița a rămas la locul ei.", cx);
+                self.say(comun::t("Notița a rămas la locul ei."), cx);
                 return;
             }
             let i = self.notes.iter().position(|n| n.path == p).unwrap_or(0);
@@ -372,7 +374,7 @@ impl Notes {
             let next = self.notes.get(i).or(self.notes.last()).map(|n| n.path.clone());
             self.current = None;
             self.select(next, window, cx);
-            self.say("Am mutat notița în Coș.", cx);
+            self.say(comun::t("Am mutat notița în Coș."), cx);
         } else {
             let first = self.notes.first().map(|n| n.path.clone());
             self.select(first, window, cx);
@@ -400,6 +402,41 @@ impl Notes {
     fn shown(&self, cx: &App) -> Vec<Note> {
         let what = self.search.read(cx).text().trim().to_owned();
         self.notes.iter().filter(|n| what.is_empty() || !doc::find(&n.text, &what).is_empty()).cloned().collect()
+    }
+
+    /// The menu of a note in the list, or of the empty place below them.
+    fn items(&self, of: Option<&Note>) -> Vec<menu::Item<Self>> {
+        use menu::Item;
+        if self.ask.is_some() {
+            return vec![];
+        }
+        let mut all = vec![];
+        if let Some(n) = of {
+            let (text, path) = (n.text.clone(), n.path.clone());
+            all.push(
+                Item::new(comun::t("Copiază textul"), move |this: &mut Self, _, cx| {
+                    cx.write_to_clipboard(gpui::ClipboardItem::new_string(text.clone()));
+                    this.say(comun::t("Am copiat textul."), cx);
+                })
+                .icon(Icon::Copy),
+            );
+            all.extend(menu::file_items(&n.path, |this: &mut Self, text, cx| this.say(text, cx)));
+            all.push(Item::line());
+            all.push(
+                Item::new(comun::t("Mută în Coș"), move |this: &mut Self, window, cx| {
+                    if this.current.as_ref() != Some(&path) {
+                        this.select(Some(path.clone()), window, cx);
+                    }
+                    this.ask = Some(Ask::Delete);
+                    cx.notify();
+                })
+                .icon(Icon::Trash)
+                .danger(),
+            );
+            all.push(Item::line());
+        }
+        all.push(Item::new(comun::t("Notiță nouă"), |this: &mut Self, window, cx| this.new_note(window, cx)).icon(Icon::Plus).keys("Ctrl+N"));
+        all
     }
 
     fn key(&mut self, e: &KeyDownEvent, window: &mut Window, cx: &mut Context<Self>) {
@@ -431,7 +468,7 @@ impl Notes {
             }
             "s" => {
                 self.save_note(cx);
-                self.say("Notițele se salvează singure.", cx);
+                self.say(comun::t("Notițele se salvează singure."), cx);
             }
             "n" if self.file.is_none() => self.new_note(window, cx),
             "l" if self.file.is_none() => self.editor.update(cx, |e, cx| e.list(cx)),
@@ -469,16 +506,16 @@ impl Notes {
         );
         let bar = if self.file.is_some() {
             bar.when(self.dirty, |d| {
-                d.child(div().pr(theme::s_8()).child(Button::new("save", "Salvează").variant(ButtonVariant::Primary).on_click(cx.listener(|this, _, window, cx| {
+                d.child(div().pr(theme::s_8()).child(Button::new("save", comun::t("Salvează")).variant(ButtonVariant::Primary).on_click(cx.listener(|this, _, window, cx| {
                     this.save_file(false, false, cx);
                     this.editor.focus_handle(cx).focus(window, cx);
                 }))))
             })
             .child(self.search_box(window, cx).w(theme::scaled_px(220.)).flex_shrink_1())
         } else {
-            bar.child(Self::tool("new", Icon::Plus, "Notiță nouă (Ctrl+N)", cx, Self::new_note))
-                .child(Self::tool("list", Icon::Check, "Listă de bifat (Ctrl+L)", cx, |this, _, cx| this.editor.update(cx, |e, cx| e.list(cx))))
-                .child(Self::tool("folder", Icon::Folder, "Arată în folder", cx, |this, _, cx| {
+            bar.child(Self::tool("new", Icon::Plus, comun::t("Notiță nouă (Ctrl+N)"), cx, Self::new_note))
+                .child(Self::tool("list", Icon::Check, comun::t("Listă de bifat (Ctrl+L)"), cx, |this, _, cx| this.editor.update(cx, |e, cx| e.list(cx))))
+                .child(Self::tool("folder", Icon::Folder, comun::t("Arată în folder"), cx, |this, _, cx| {
                     this.save_note(cx);
                     match &this.current {
                         Some(p) => util::reveal(&p.to_string_lossy()),
@@ -488,7 +525,7 @@ impl Notes {
                         }
                     }
                 }))
-                .child(Self::tool("delete", Icon::Trash, "Mută în Coș", cx, |this, _, cx| {
+                .child(Self::tool("delete", Icon::Trash, comun::t("Mută în Coș"), cx, |this, _, cx| {
                     if this.current.is_some() || !this.editor.read(cx).doc.text().is_empty() {
                         this.ask = Some(Ask::Delete);
                         cx.notify();
@@ -517,25 +554,26 @@ impl Notes {
         if self.current.is_none() && !searching {
             let text = self.editor.read(cx).doc.text().to_owned();
             let title = store::title(&text);
-            rows.push(row(usize::MAX, if title.is_empty() { "Notiță nouă" } else { title }, "acum".into(), true).into_any_element());
+            rows.push(row(usize::MAX, if title.is_empty() { comun::t("Notiță nouă") } else { title }, comun::t("acum").into(), true).into_any_element());
         }
         let shown = self.shown(cx);
         if searching && shown.is_empty() {
-            rows.push(div().p(theme::s_12()).text_color(theme::text_muted()).child("N-am găsit nimic.").into_any_element());
+            rows.push(div().p(theme::s_12()).text_color(theme::text_muted()).child(comun::t("N-am găsit nimic.")).into_any_element());
         }
         for (i, n) in shown.into_iter().enumerate() {
             let (title, more) = (store::title(&n.text), store::preview(&n.text));
             let detail = [store::when(n.when), more.chars().take(80).collect()].into_iter().filter(|s| !s.is_empty()).collect::<Vec<_>>().join("  ");
             let on = self.current.as_ref() == Some(&n.path);
-            let path = n.path.clone();
+            let (path, own) = (n.path.clone(), n.clone());
             rows.push(
-                row(i, if title.is_empty() { "Notiță goală" } else { title }, detail, on)
+                row(i, if title.is_empty() { comun::t("Notiță goală") } else { title }, detail, on)
                     .on_click(cx.listener(move |this, _, window, cx| {
                         this.editor.focus_handle(cx).focus(window, cx);
                         if this.current.as_ref() != Some(&path) {
                             this.select(Some(path.clone()), window, cx);
                         }
                     }))
+                    .on_mouse_down(menu::BUTTON, menu::opens(cx, |t| &mut t.menu, move |this, _, _| this.items(Some(&own))))
                     .into_any_element(),
             );
         }
@@ -548,15 +586,16 @@ impl Notes {
             .border_r_1()
             .border_color(theme::line())
             .child(div().p(theme::s_8()).child(self.search_box(window, cx).w_full()))
+            .on_mouse_down(menu::BUTTON, menu::opens(cx, |t| &mut t.menu, |this, _, _| this.items(None)))
             .child(div().id("notes").flex_1().min_h_0().overflow_y_scroll().px(theme::s_8()).pb(theme::s_8()).flex().flex_col().gap(theme::s_2()).children(rows))
     }
 
     fn question(&self, cx: &mut Context<Self>) -> Option<AnyElement> {
         let ask = self.ask?;
         let (title, message, no, yes, danger) = match ask {
-            Ask::Delete => ("Muți notița în Coș?", "O poți lua înapoi din Coș.", "Las-o", "Mută în Coș", true),
-            Ask::Close => ("Salvezi ce ai scris?", "Dacă nu salvezi, se pierde ce ai schimbat.", "Nu salva", "Salvează", false),
-            Ask::Overwrite { .. } => ("Fișierul s-a schimbat între timp", "L-a schimbat alt program. Dacă salvezi, rămâne varianta ta.", "Renunță", "Salvează a mea", true),
+            Ask::Delete => (comun::t("Muți notița în Coș?"), comun::t("O poți lua înapoi din Coș."), comun::t("Las-o"), comun::t("Mută în Coș"), true),
+            Ask::Close => (comun::t("Salvezi ce ai scris?"), comun::t("Dacă nu salvezi, se pierde ce ai schimbat."), comun::t("Nu salva"), comun::t("Salvează"), false),
+            Ask::Overwrite { .. } => (comun::t("Fișierul s-a schimbat între timp"), comun::t("L-a schimbat alt program. Dacă salvezi, rămâne varianta ta."), comun::t("Renunță"), comun::t("Salvează a mea"), true),
         };
         let no = Button::new("no", no).key_stop().on_click(cx.listener(move |this, _, window, cx| {
             this.ask = None;
@@ -625,6 +664,9 @@ impl Render for Notes {
             .text_size(theme::fs_14())
             .text_color(theme::text())
             .bg(theme::frame())
+            .capture_key_down(cx.listener(|this, e: &KeyDownEvent, window, cx| {
+                menu::key(this, |t| &mut t.menu, &e.keystroke.key, window, cx);
+            }))
             .on_key_down(cx.listener(|this, e: &KeyDownEvent, window, cx| this.key(e, window, cx)))
             .on_drop(cx.listener(|_, paths: &ExternalPaths, _, _| {
                 // Each file in a window of its own; the note under way stays.
@@ -658,6 +700,7 @@ impl Render for Notes {
                 ))
             }))
             .children(self.question(cx))
+            .children(menu::draw(self.menu.as_ref(), |t| &mut t.menu, window, cx))
             .children(chrome::resize_frame(window))
     }
 }
@@ -684,12 +727,12 @@ fn main() {
         components::dialog::bind_keys(cx);
         text_input::set_edit_labels(|c| {
             match c {
-                EditCommand::Undo => "Anulează",
-                EditCommand::Cut => "Taie",
-                EditCommand::Copy => "Copiază",
-                EditCommand::Paste => "Lipește",
-                EditCommand::Delete => "Șterge",
-                EditCommand::SelectAll => "Alege tot",
+                EditCommand::Undo => comun::t("Anulează"),
+                EditCommand::Cut => comun::t("Taie"),
+                EditCommand::Copy => comun::t("Copiază"),
+                EditCommand::Paste => comun::t("Lipește"),
+                EditCommand::Delete => comun::t("Șterge"),
+                EditCommand::SelectAll => comun::t("Alege tot"),
             }
             .into()
         });

@@ -3,6 +3,7 @@
 //! Days are counted from 1 January 1970.
 
 use comun::day::{DAY, civil, days, in_month, weekday};
+use comun::t;
 use serde_json::{Value, json};
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -57,7 +58,7 @@ impl Event {
     }
 
     pub fn clock(&self) -> String {
-        self.at.map_or_else(|| "Toată ziua".into(), clock)
+        self.at.map_or_else(|| t("Toată ziua").into(), clock)
     }
 }
 
@@ -77,22 +78,22 @@ const fn easter(y: i64) -> i64 {
 pub fn holiday(day: i64) -> Option<&'static str> {
     let (y, m, d) = civil(day);
     match day - easter(y) {
-        -2 => return Some("Vinerea Mare"),
-        0 | 1 => return Some("Paștele"),
-        49 | 50 => return Some("Rusaliile"),
+        -2 => return Some(t("Vinerea Mare")),
+        0 | 1 => return Some(t("Paștele")),
+        49 | 50 => return Some(t("Rusaliile")),
         _ => {}
     }
     Some(match (m, d) {
-        (1, 1 | 2) => "Anul Nou",
-        (1, 6) => "Boboteaza",
-        (1, 7) => "Sfântul Ion",
-        (1, 24) => "Unirea",
-        (5, 1) => "Ziua Muncii",
-        (6, 1) => "Ziua Copilului",
-        (8, 15) => "Sfânta Maria",
-        (11, 30) => "Sfântul Andrei",
-        (12, 1) => "Ziua Națională",
-        (12, 25 | 26) => "Crăciunul",
+        (1, 1 | 2) => t("Anul Nou"),
+        (1, 6) => t("Boboteaza"),
+        (1, 7) => t("Sfântul Ion"),
+        (1, 24) => t("Unirea"),
+        (5, 1) => t("Ziua Muncii"),
+        (6, 1) => t("Ziua Copilului"),
+        (8, 15) => t("Sfânta Maria"),
+        (11, 30) => t("Sfântul Andrei"),
+        (12, 1) => t("Ziua Națională"),
+        (12, 25 | 26) => t("Crăciunul"),
         _ => return None,
     })
 }
@@ -161,9 +162,17 @@ mod tests {
         for (y, m, d) in [(2024, 5, 5), (2025, 4, 20), (2026, 4, 12), (2027, 5, 2), (2028, 4, 16)] {
             assert_eq!(easter(y), days(y, m, d), "{y}");
         }
-        assert_eq!(holiday(days(2026, 6, 1)), Some("Rusaliile"));
-        assert_eq!(holiday(days(2026, 4, 10)), Some("Vinerea Mare"));
+        assert_eq!(holiday(days(2026, 6, 1)), Some(t("Rusaliile")));
+        assert_eq!(holiday(days(2026, 4, 10)), Some(t("Vinerea Mare")));
         assert_eq!(holiday(days(2026, 12, 30)), None);
+    }
+
+    /// Texts that stand in tables are not found by the check in `comun`, which looks for the calls of `t`.
+    #[test]
+    fn texts_in_tables_have_their_english() {
+        let all = Again::ALL.iter().map(|a| a.1).chain(BEFORE.iter().map(|b| b.1)).chain(comun::day::MONTHS).chain(comun::day::WEEK);
+        let missing: Vec<&str> = all.filter(|ro| comun::lang::english(ro) == *ro && *ro != "15 min").collect();
+        assert!(missing.is_empty(), "{missing:?}");
     }
 
     #[test]

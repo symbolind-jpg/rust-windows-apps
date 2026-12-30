@@ -15,7 +15,8 @@ use arke_ui::motion;
 use arke_ui::text_input::{self, InputEvent, TextInput};
 use arke_ui::theme::{self, UiFont as _};
 use comun::day::{DAY, MONTHS, WEEK, civil, days, in_month, weekday};
-use comun::toast;
+use comun::{f, t, toast};
+use comun::menu;
 use gpui::{AnyElement, App, Context, Entity, FocusHandle, Focusable as _, KeyDownEvent, ScrollEvent, SharedString, Window, WindowControlArea, div, prelude::*, px, size};
 use smooth_platform::util;
 
@@ -27,6 +28,7 @@ const ID: &str = "Zile";
 const AHEAD: i64 = 400;
 
 struct Calendar {
+    menu: Option<menu::Menu<Self>>,
     focus: FocusHandle,
     all: Vec<Event>,
     /// The file could not be read: nothing is written over it.
@@ -58,7 +60,7 @@ fn moved(day: i64, by: i64) -> i64 {
     days(y, m, d.min(in_month(y, m)))
 }
 fn month(m: i64) -> &'static str {
-    usize::try_from(m - 1).ok().and_then(|i| MONTHS.get(i)).copied().unwrap_or_default()
+    usize::try_from(m - 1).ok().and_then(|i| MONTHS.get(i)).map_or("", |m| t(m))
 }
 fn big_first(s: &str) -> String {
     let mut c = s.chars();
@@ -73,22 +75,22 @@ fn tell(all: &[Event]) -> windows::core::Result<()> {
     let mut list: Vec<_> = all.iter().flat_map(|e| e.notices(now, AHEAD).into_iter().map(move |t| (t, e))).collect();
     list.sort_by_key(|l| l.0);
     // Windows takes some thousands; the nearest matter.
-    for (i, (t, e)) in list.into_iter().take(500).enumerate() {
+    for (i, (at, e)) in list.into_iter().take(500).enumerate() {
         let when = match (e.at, e.before) {
-            (Some(_), Some(1440)) => format!("Mâine, la {}", e.clock()),
-            (None, Some(1440)) => "Mâine".into(),
-            (Some(_), _) => format!("Azi, la {}", e.clock()),
-            _ => "Azi".into(),
+            (Some(_), Some(1440)) => f("Mâine, la {}", &[&e.clock()]),
+            (None, Some(1440)) => t("Mâine").into(),
+            (Some(_), _) => f("Azi, la {}", &[&e.clock()]),
+            _ => t("Azi").into(),
         };
-        let xml = format!(r#"<toast scenario="reminder"><visual><binding template="ToastGeneric"><text>{}</text><text>{when}</text></binding></visual><actions><action activationType="system" arguments="dismiss" content="Bine"/></actions></toast>"#, toast::safe(&e.name));
-        toast::add(&n, &format!("z{i}"), toast::to_utc(t), &xml)?;
+        let xml = format!(r#"<toast scenario="reminder"><visual><binding template="ToastGeneric"><text>{}</text><text>{when}</text></binding></visual><actions><action activationType="system" arguments="dismiss" content="{}"/></actions></toast>"#, toast::safe(&e.name), t("Bine"));
+        toast::add(&n, &format!("z{i}"), toast::to_utc(at), &xml)?;
     }
     Ok(())
 }
 
 impl Calendar {
     fn new(window: &mut Window, cx: &mut Context<Self>) -> Self {
-        let words = cx.new(|cx| TextInput::new("14:30 Dentist", cx).key_stop());
+        let words = cx.new(|cx| TextInput::new(t("14:30 Dentist"), cx).key_stop());
         words.update(cx, |w, _| w.set_max_len(120));
         cx.subscribe_in(&words, window, |this, _, e: &InputEvent, window, cx| match e {
             InputEvent::Confirm => this.keep(window, cx),
@@ -122,8 +124,8 @@ impl Calendar {
             Err(e) => (vec![], e.kind() != std::io::ErrorKind::NotFound),
         };
         let day = today();
-        let trouble = broken.then(|| "Nu pot citi fișierul calendarului, așa că nu scriu peste el.".into());
-        let this = Self { focus: cx.focus_handle(), all, broken, day, month: first(day), draft: Event::default(), words, trouble };
+        let trouble = broken.then(|| t("Nu pot citi fișierul calendarului, așa că nu scriu peste el.").into());
+        let this = Self { focus: cx.focus_handle(), all, broken, day, month: first(day), draft: Event::default(), words, trouble, menu: None };
         this.focus.focus(window, cx);
         this.tell(cx);
         this
@@ -139,7 +141,7 @@ impl Calendar {
             let ok = done.await;
             let _ = this.update(cx, |this, cx| {
                 if !ok && this.all.iter().any(|e| e.before.is_some()) {
-                    this.trouble = Some("Windows nu mă lasă să te anunț. Vezi notificările în Settings.".into());
+                    this.trouble = Some(t("Windows nu mă lasă să te anunț. Vezi notificările în Settings.").into());
                     cx.notify();
                 }
             });
@@ -155,7 +157,7 @@ impl Calendar {
         if let Some(d) = f.parent() {
             let _ = std::fs::create_dir_all(d);
         }
-        self.trouble = comun::disk::replace(&f, plan::write(&self.all).as_bytes()).is_err().then(|| "Nu am putut salva calendarul.".into());
+        self.trouble = comun::disk::replace(&f, plan::write(&self.all).as_bytes()).is_err().then(|| t("Nu am putut salva calendarul.").into());
         self.tell(cx);
         cx.notify();
     }
@@ -208,6 +210,18 @@ impl Calendar {
         self.all.retain(|e| e.id != id);
         self.save(cx);
         self.leave(window, cx);
+    }
+
+    fn new_here(&self, day: i64) -> menu::Item<Self> {
+        menu::Item::new(t("Eveniment nou"), move |this: &mut Self, window, cx| {
+            this.go(day, window, cx);
+            this.words.focus_handle(cx).focus(window, cx);
+        })
+        .icon(Icon::Plus)
+        .can(!self.broken)
+    }
+    fn today_item() -> menu::Item<Self> {
+        menu::Item::new(t("Mergi la ziua de azi"), |this: &mut Self, window, cx| this.go(today(), window, cx)).icon(Icon::Calendar)
     }
 
     fn key(&mut self, e: &KeyDownEvent, window: &mut Window, cx: &mut Context<Self>) {
@@ -273,7 +287,14 @@ impl Calendar {
             )
             .children(free.map(|f| line().px(theme::s_4()).text_color(theme::danger()).child(f)))
             .children(list.iter().take(fits).map(|e| line().px(theme::s_4()).rounded(px(4.)).bg(theme::wash()).child(e.at.map_or_else(|| e.name.clone(), |a| format!("{} {}", plan::clock(a), e.name)))))
-            .when(list.len() > fits, |d| d.child(line().px(theme::s_4()).text_color(theme::text_muted()).child(format!("încă {}", list.len() - fits))))
+            .when(list.len() > fits, |d| d.child(line().px(theme::s_4()).text_color(theme::text_muted()).child(f("încă {}", &[&(list.len() - fits)]))))
+            .on_mouse_down(
+                menu::BUTTON,
+                menu::opens(cx, |t| &mut t.menu, move |this, window, cx| {
+                    this.go(day, window, cx);
+                    vec![this.new_here(day), Self::today_item()]
+                }),
+            )
             .on_click(cx.listener(move |this, e: &gpui::ClickEvent, window, cx| {
                 this.go(day, window, cx);
                 if e.click_count() == 2 {
@@ -309,29 +330,34 @@ impl Calendar {
 
     fn side(&self, window: &Window, cx: &mut Context<Self>) -> impl IntoElement + use<> {
         let (_, m, d) = civil(self.day);
-        let name = usize::try_from(weekday(self.day)).ok().and_then(|i| WEEK.get(i)).copied().unwrap_or_default();
+        let name = usize::try_from(weekday(self.day)).ok().and_then(|i| WEEK.get(i)).map_or("", |w| t(w));
         let list: Vec<_> = plan::of(&self.all, self.day).into_iter().cloned().collect();
         let away = self.day - today();
         let far = match away {
-            0 => "Azi".to_owned(),
-            1 => "Mâine".into(),
-            -1 => "Ieri".into(),
+            0 => t("Azi").to_owned(),
+            1 => t("Mâine").into(),
+            -1 => t("Ieri").into(),
             n => {
                 let k = n.abs();
-                format!("{} {k}{} zile", if n > 0 { "Peste" } else { "Acum" }, if k % 100 == 0 || k % 100 >= 20 { " de" } else { "" })
+                match (n > 0, k % 100 == 0 || k % 100 >= 20) {
+                    (true, false) => f("Peste {} zile", &[&k]),
+                    (true, true) => f("Peste {} de zile", &[&k]),
+                    (false, false) => f("Acum {} zile", &[&k]),
+                    (false, true) => f("Acum {} de zile", &[&k]),
+                }
             }
         };
         let rows: Vec<_> = list
             .iter()
             .enumerate()
             .map(|(i, e)| {
-                let (id, own) = (e.id, e.clone());
+                let (id, own, asked) = (e.id, e.clone(), e.clone());
                 let mut more = vec![e.clock()];
                 if e.again != Again::Never {
-                    more.extend(Again::ALL.iter().find(|a| a.0 == e.again).map(|a| a.1.to_lowercase()));
+                    more.extend(Again::ALL.iter().find(|a| a.0 == e.again).map(|a| t(a.1).to_lowercase()));
                 }
                 if e.before.is_some() {
-                    more.push("te anunț".into());
+                    more.push(t("te anunț").into());
                 }
                 div()
                     .id(("event", i))
@@ -346,15 +372,27 @@ impl Calendar {
                     .cursor_pointer()
                     .map(|d| if self.draft.id == id { d.bg(theme::signal_wash()) } else { d.hover(|s| s.bg(theme::wash())) })
                     .child(div().flex_1().min_w_0().child(div().child(e.name.clone())).child(div().text_size(theme::fs_12()).text_color(theme::text_muted()).child(more.join(" · "))))
-                    .child(IconButton::new(("remove", i), Icon::Trash, "Șterge").quiet().tooltip(|_, cx| cx.new(|_| comun::Hint("Șterge".into())).into()).on_click(cx.listener(move |this, _, window, cx| {
+                    .child(IconButton::new(("remove", i), Icon::Trash, t("Șterge")).quiet().tooltip(|_, cx| cx.new(|_| comun::Hint(t("Șterge").into())).into()).on_click(cx.listener(move |this, _, window, cx| {
                         cx.stop_propagation();
                         this.remove(id, window, cx);
                     })))
+                    .on_mouse_down(
+                        menu::BUTTON,
+                        menu::opens(cx, |t| &mut t.menu, move |_, _, _| {
+                            let (one, words) = (asked.clone(), asked.name.clone());
+                            vec![
+                                menu::Item::new(t("Schimbă"), move |this: &mut Self, window, cx| this.change(&one, window, cx)).icon(Icon::Rename),
+                                menu::Item::new(t("Copiază textul"), move |_: &mut Self, _, cx| cx.write_to_clipboard(gpui::ClipboardItem::new_string(words.clone()))).icon(Icon::Copy),
+                                menu::Item::line(),
+                                menu::Item::new(t("Șterge"), move |this: &mut Self, window, cx| this.remove(id, window, cx)).icon(Icon::Trash).danger(),
+                            ]
+                        }),
+                    )
                     .on_click(cx.listener(move |this, _, window, cx| this.change(&own, window, cx)))
             })
             .collect();
         let writes = self.draft.id != 0 || !self.words.read(cx).text().trim().is_empty();
-        let head = |t: &'static str| div().text_size(theme::fs_12()).text_color(theme::text_muted()).child(t);
+        let head = |text: &'static str| div().text_size(theme::fs_12()).text_color(theme::text_muted()).child(text);
         div()
             .w(px(290.))
             .h_full()
@@ -368,7 +406,7 @@ impl Calendar {
                     div().text_color(theme::text_muted()).child(plan::holiday(self.day).map_or_else(|| far.clone(), |h| format!("{far} · {h}"))),
                 ),
             )
-            .child(div().id("events").flex_1().min_h_0().overflow_y_scroll().px(theme::s_8()).children(rows).when(list.is_empty(), |d| d.child(div().px(theme::s_8()).text_color(theme::text_disabled()).child("Nimic în ziua asta"))))
+            .child(div().id("events").flex_1().min_h_0().overflow_y_scroll().px(theme::s_8()).children(rows).when(list.is_empty(), |d| d.child(div().px(theme::s_8()).text_color(theme::text_disabled()).child(t("Nimic în ziua asta")))))
             .children(self.trouble.clone().map(|t| div().px(theme::s_16()).text_size(theme::fs_12()).text_color(theme::danger()).child(t)))
             .child(
                 div()
@@ -378,17 +416,17 @@ impl Calendar {
                     .gap(theme::s_8())
                     .child(components::field(&self.words, window, cx))
                     .when(writes, |d| {
-                        d.child(head("Te anunț înainte"))
-                            .child(self.chips("before", BEFORE.iter().map(|b| (b.1, self.draft.before == b.0)), cx, |e, i| e.before = BEFORE[i].0))
-                            .child(head("Se repetă"))
-                            .child(self.chips("again", Again::ALL.iter().map(|a| (a.1, self.draft.again == a.0)), cx, |e, i| e.again = Again::ALL[i].0))
+                        d.child(head(t("Te anunț înainte")))
+                            .child(self.chips("before", BEFORE.iter().map(|b| (t(b.1), self.draft.before == b.0)), cx, |e, i| e.before = BEFORE[i].0))
+                            .child(head(t("Se repetă")))
+                            .child(self.chips("again", Again::ALL.iter().map(|a| (t(a.1), self.draft.again == a.0)), cx, |e, i| e.again = Again::ALL[i].0))
                             .child(
                                 div()
                                     .flex()
                                     .gap(theme::s_8())
                                     .pt(theme::s_4())
-                                    .child(Button::new("keep", if self.draft.id == 0 { "Adaugă" } else { "Salvează" }).variant(ButtonVariant::Primary).on_click(cx.listener(|this, _, window, cx| this.keep(window, cx))))
-                                    .child(Button::new("leave", "Renunță").on_click(cx.listener(|this, _, window, cx| this.leave(window, cx)))),
+                                    .child(Button::new("keep", if self.draft.id == 0 { t("Adaugă") } else { t("Salvează") }).variant(ButtonVariant::Primary).on_click(cx.listener(|this, _, window, cx| this.keep(window, cx))))
+                                    .child(Button::new("leave", t("Renunță")).on_click(cx.listener(|this, _, window, cx| this.leave(window, cx)))),
                             )
                     }),
             )
@@ -425,10 +463,10 @@ impl Render for Calendar {
             .items_center()
             .gap(theme::s_4())
             .child(theme::type_page_section(div()).flex_1().child(format!("{} {y}", big_first(month(m)))))
-            .child(Button::new("today", "Azi").on_click(cx.listener(|this, _, window, cx| this.go(today(), window, cx))))
-            .child(turn("before", Icon::ArrowLeft, "Luna trecută", -1, cx))
-            .child(turn("after", Icon::ArrowRight, "Luna viitoare", 1, cx));
-        let names = div().flex_none().flex().pb(theme::s_4()).children(WEEK.iter().map(|w| div().flex_1().min_w_0().px(theme::s_8()).overflow_hidden().whitespace_nowrap().text_ellipsis().text_size(theme::fs_12()).text_color(theme::text_muted()).child(*w)));
+            .child(Button::new("today", t("Azi")).on_click(cx.listener(|this, _, window, cx| this.go(today(), window, cx))))
+            .child(turn("before", Icon::ArrowLeft, t("Luna trecută"), -1, cx))
+            .child(turn("after", Icon::ArrowRight, t("Luna viitoare"), 1, cx));
+        let names = div().flex_none().flex().pb(theme::s_4()).children(WEEK.iter().map(|w| div().flex_1().min_w_0().px(theme::s_8()).overflow_hidden().whitespace_nowrap().text_ellipsis().text_size(theme::fs_12()).text_color(theme::text_muted()).child(t(w))));
         div()
             .id("root")
             .track_focus(&self.focus)
@@ -440,7 +478,11 @@ impl Render for Calendar {
             .text_size(theme::fs_14())
             .text_color(theme::text())
             .bg(theme::frame())
+            .capture_key_down(cx.listener(|this, e: &KeyDownEvent, window, cx| {
+                menu::key(this, |t| &mut t.menu, &e.keystroke.key, window, cx);
+            }))
             .on_key_down(cx.listener(|this, e: &KeyDownEvent, window, cx| this.key(e, window, cx)))
+            .on_mouse_down(menu::BUTTON, menu::opens(cx, |t| &mut t.menu, |this, _, _| vec![this.new_here(this.day), Self::today_item()]))
             .child(head)
             .child(
                 div()
@@ -474,6 +516,7 @@ impl Render for Calendar {
                     )
                     .child(self.side(window, cx)),
             )
+            .children(menu::draw(self.menu.as_ref(), |t| &mut t.menu, window, cx))
             .children(chrome::resize_frame(window))
     }
 }

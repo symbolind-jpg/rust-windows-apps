@@ -178,7 +178,7 @@ impl Pick {
                 .child(name)
         };
         let kinds = Want::ALL.map(|(w, name)| {
-            pill(name, want == w).on_click(cx.listener(move |_, _, _, cx| turn(w, cx)))
+            pill(comun::t(name), want == w).on_click(cx.listener(move |_, _, _, cx| turn(w, cx)))
         });
         let mark = |name: &'static str, on: bool| {
             div()
@@ -199,13 +199,13 @@ impl Pick {
             div()
                 .flex()
                 .gap(theme::s_4())
-                .child(mark("Sunetul din PC", sound).on_click(cx.listener(|_, _, _, cx| keep("Sunet", |a| &mut a.sound, cx))))
-                .child(mark("Vocea mea", voice).on_click(cx.listener(|_, _, _, cx| keep("Microfon", |a| &mut a.voice, cx))))
+                .child(mark(comun::t("Sunetul din PC"), sound).on_click(cx.listener(|_, _, _, cx| keep("Sunet", |a| &mut a.sound, cx))))
+                .child(mark(comun::t("Vocea mea"), voice).on_click(cx.listener(|_, _, _, cx| keep("Microfon", |a| &mut a.voice, cx))))
         });
         let hint = match want {
-            Want::Picture => "Trage un cadru sau apasă pe o fereastră. Enter: tot ecranul. Esc: renunț.",
-            Want::Words => "Trage peste textul pe care îl vrei copiat.",
-            Want::Film => "Alege ce filmez. Enter: tot ecranul.",
+            Want::Picture => comun::t("Trage un cadru sau apasă pe o fereastră. Enter: tot ecranul. Esc: renunț."),
+            Want::Words => comun::t("Trage peste textul pe care îl vrei copiat."),
+            Want::Film => comun::t("Alege ce filmez. Enter: tot ecranul."),
         };
         div()
             .id("asks")

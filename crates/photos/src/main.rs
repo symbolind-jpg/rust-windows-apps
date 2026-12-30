@@ -20,8 +20,10 @@ use arke_ui::components::{self, Button, ButtonVariant, Dialog, DialogButtons, Ic
 use arke_ui::keynav;
 use arke_ui::motion;
 use arke_ui::theme::{self, UiFont as _};
+use comun::files::Ask;
+use comun::menu;
 use gpui::{
-    AnyElement, App, Context, ExternalPaths, FocusHandle, KeyDownEvent, MouseButton, MouseDownEvent, MouseMoveEvent, ObjectFit, PathPromptOptions, Point, RenderImage, ScrollEvent, SharedString, Size,
+    AnyElement, App, Context, ExternalPaths, FocusHandle, KeyDownEvent, MouseButton, MouseDownEvent, MouseMoveEvent, ObjectFit, Point, RenderImage, ScrollEvent, SharedString, Size,
     StyledImage as _, Window, WindowControlArea, div, img, point, prelude::*, px, size, svg,
 };
 use smooth_platform::{image::Pixels, util};
@@ -107,6 +109,7 @@ fn zoomed(p: Pose, to: f32, at: Point<f32>) -> Pose {
 }
 
 struct Photos {
+    menu: Option<menu::Menu<Self>>,
     focus: FocusHandle,
     files: Vec<PathBuf>,
     at: usize,
@@ -149,6 +152,11 @@ fn drop_later(images: Vec<Arc<RenderImage>>, cx: &mut App) {
     });
 }
 
+/// Windows asks with which program.
+fn open_elsewhere(path: &Path) {
+    util::run("rundll32.exe", &format!("shell32.dll,OpenAs_RunDLL {}", path.display()), false);
+}
+
 fn name(path: &Path) -> String {
     path.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default()
 }
@@ -169,7 +177,7 @@ fn folder(dir: &Path) -> Vec<PathBuf> {
 fn megabytes(b: u64) -> String {
     #[expect(clippy::cast_precision_loss, reason = "shown with one decimal")]
     let mb = b as f64 / 1024. / 1024.;
-    if mb < 1. { format!("{} KB", b.div_ceil(1024)) } else { format!("{mb:.1} MB").replace('.', ",") }
+    if mb < 1. { format!("{} KB", b.div_ceil(1024)) } else { format!("{mb:.1} MB").replace('.', if comun::lang::romanian() { "," } else { "." }) }
 }
 
 impl Photos {
@@ -244,6 +252,7 @@ impl Photos {
             deleting: false,
             note: None,
             note_at: 0,
+            menu: None,
         };
         this.focus.focus(window, cx);
         if let Some(p) = open {
@@ -332,7 +341,7 @@ impl Photos {
                 if now.is_none() && asked.is_dir() {
                     self.files = all;
                     if self.files.is_empty() {
-                        self.say("În folderul ăsta nu sunt poze.", cx);
+                        self.say(comun::t("În folderul ăsta nu sunt poze."), cx);
                     }
                     self.go(0, window, cx);
                 } else if now.as_ref() == Some(&asked) {
@@ -392,7 +401,7 @@ impl Photos {
                 }
             }
             Msg::Kept(path, Ok(copy)) => {
-                self.say(copy.as_ref().map_or_else(|| "Am salvat rotirea.".to_owned(), |c| format!("Am salvat o copie: {}", name(c))), cx);
+                self.say(copy.as_ref().map_or_else(|| comun::t("Am salvat rotirea.").to_owned(), |c| comun::f("Am salvat o copie: {}", &[&name(c)])), cx);
                 if let Some(copy) = copy {
                     // On to the copy, where nothing is left to save.
                     if let Some(i) = self.files.iter().position(|p| *p == path) {
@@ -413,16 +422,16 @@ impl Photos {
                     }
                 }
             }
-            Msg::Kept(_, Err(_)) => self.say("Nu pot scrie în folderul ăsta, deci n-am salvat.", cx),
+            Msg::Kept(_, Err(_)) => self.say(comun::t("Nu pot scrie în folderul ăsta, deci n-am salvat."), cx),
             Msg::Recycled(path, true) => {
                 if let Some(i) = self.files.iter().position(|p| *p == path) {
                     self.files.remove(i);
                     let to = if i < self.at { self.at - 1 } else { self.at };
                     self.go(to, window, cx);
                 }
-                self.say("Am mutat poza în Coș.", cx);
+                self.say(comun::t("Am mutat poza în Coș."), cx);
             }
-            Msg::Recycled(_, false) => self.say("Poza a rămas la locul ei.", cx),
+            Msg::Recycled(_, false) => self.say(comun::t("Poza a rămas la locul ei."), cx),
         }
     }
 
@@ -537,19 +546,74 @@ impl Photos {
             _ => return,
         };
         let done = disk::copy(owner, path, p).is_ok();
-        self.say(if done { "Am copiat poza." } else { "N-am putut copia poza." }, cx);
+        self.say(if done { comun::t("Am copiat poza.") } else { comun::t("N-am putut copia poza.") }, cx);
     }
 
     fn choose(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        let asked = cx.prompt_for_paths(PathPromptOptions { files: true, directories: false, multiple: false, prompt: Some("Deschide".into()) });
+        let asked = comun::files::open(Ask { title: comun::t("Alege o poză").into(), kinds: &[("Poze", file::EXTENSIONS)], dir: self.path().and_then(|p| p.parent()).map(Path::to_owned), ..Ask::default() }, window, cx);
         cx.spawn_in(window, async move |this, cx| {
-            if let Ok(Ok(Some(paths))) = asked.await
+            if let Some(paths) = asked.await
                 && let Some(p) = paths.into_iter().next()
             {
                 let _ = this.update_in(cx, |this, window, cx| this.open(p, window, cx));
             }
         })
         .detach();
+    }
+
+    /// The menu of the right button.
+    fn items(&self, window: &Window, _: &Context<Self>) -> Vec<menu::Item<Self>> {
+        use menu::Item;
+        if self.deleting {
+            return vec![];
+        }
+        let other = Item::new(comun::t("Deschide altă poză…"), |this: &mut Self, window, cx| this.choose(window, cx)).icon(Icon::Open).keys("Ctrl+O");
+        let full = Item::new(comun::t("Pe tot ecranul"), |_: &mut Self, window, _| window.toggle_fullscreen()).icon(Icon::Fullscreen).keys("F").on(window.is_fullscreen());
+        let Some(path) = self.path() else { return vec![other, full] };
+        let there = self.picture().is_some();
+        let real = (self.goal(window).scale - 1. / window.scale_factor()).abs() < 0.001;
+        let mut all = vec![Item::new(comun::t("Copiază poza"), |this: &mut Self, window, cx| this.copy(window, cx)).icon(Icon::Image).keys("Ctrl+C").can(there)];
+        all.extend(menu::file_items(path, |this: &mut Self, text, cx| this.say(text, cx)));
+        all.extend([
+            Item::line(),
+            Item::new(comun::t("Rotește la dreapta"), |this: &mut Self, _, cx| this.turn(true, cx)).icon(Icon::Redo).keys("R").can(there),
+            Item::new(comun::t("Rotește la stânga"), |this: &mut Self, _, cx| this.turn(false, cx)).icon(Icon::Undo).keys("Shift+R").can(there),
+        ]);
+        if self.turned.as_ref().is_some_and(|t| Some(&t.0) == self.path()) {
+            all.push(Item::new(if file::is_jpeg(path) { comun::t("Salvează rotirea") } else { comun::t("Salvează o copie rotită") }, |this: &mut Self, _, cx| this.keep(cx)).icon(Icon::Save).keys("Ctrl+S"));
+        }
+        let open_with = path.clone();
+        all.extend([
+            Item::line(),
+            Item::new(comun::t("Cât încape în fereastră"), |this: &mut Self, _, cx| {
+                this.asked = None;
+                cx.notify();
+            })
+            .keys("0")
+            .on(self.asked.is_none())
+            .can(there),
+            Item::new(comun::t("La mărimea ei"), |this: &mut Self, window, cx| this.zoom_to(1. / window.scale_factor(), point(0., 0.), window, cx)).keys("1").on(self.asked.is_some() && real).can(there),
+            full,
+            Item::new(comun::t("Informații"), |this: &mut Self, _, cx| {
+                this.info = !this.info;
+                cx.notify();
+            })
+            .icon(Icon::Info)
+            .keys("I")
+            .on(self.info),
+            Item::line(),
+            other,
+            Item::new(comun::t("Deschide cu alt program…"), move |_: &mut Self, _, _| open_elsewhere(&open_with)).icon(Icon::OpenWith),
+            Item::line(),
+            Item::new(comun::t("Mută în Coș"), |this: &mut Self, _, cx| {
+                this.deleting = true;
+                cx.notify();
+            })
+            .icon(Icon::Trash)
+            .keys("Delete")
+            .danger(),
+        ]);
+        all
     }
 
     fn key(&mut self, e: &KeyDownEvent, window: &mut Window, cx: &mut Context<Self>) {
@@ -639,7 +703,7 @@ impl Photos {
     fn top_bar(&self, window: &Window, cx: &mut Context<Self>) -> impl IntoElement + use<> {
         let there = self.path().is_some();
         let title = self.path().map_or_else(|| TITLE.to_owned(), |p| name(p));
-        let place = (self.files.len() > 1).then(|| format!("{} din {}", self.at + 1, self.files.len()));
+        let place = (self.files.len() > 1).then(|| comun::f("{} din {}", &[&(self.at + 1), &self.files.len()]));
         let zoom = self.picture().filter(|p| !p.drawing).map(|_| format!("{:.0}%", self.goal(window).scale * window.scale_factor() * 100.));
         let quiet = |t: String| div().flex_none().text_color(theme::text_subtle()).text_size(theme::fs_12()).child(t);
         div()
@@ -665,14 +729,14 @@ impl Photos {
                     .children(zoom.map(quiet)),
             )
             .when(there, |d| {
-                d.child(Self::tool("turn", Icon::Redo, "Rotește (R)", cx, |this, _, cx| this.turn(true, cx)))
-                    .child(Self::tool("copy", Icon::Copy, "Copiază (Ctrl+C)", cx, |this, window, cx| this.copy(window, cx)))
-                    .child(Self::tool("info", Icon::Info, "Informații (I)", cx, |this, _, cx| {
+                d.child(Self::tool("turn", Icon::Redo, comun::t("Rotește (R)"), cx, |this, _, cx| this.turn(true, cx)))
+                    .child(Self::tool("copy", Icon::Copy, comun::t("Copiază (Ctrl+C)"), cx, |this, window, cx| this.copy(window, cx)))
+                    .child(Self::tool("info", Icon::Info, comun::t("Informații (I)"), cx, |this, _, cx| {
                         this.info = !this.info;
                         cx.notify();
                     }))
-                    .child(Self::tool("full", Icon::Fullscreen, "Pe tot ecranul (F)", cx, |_, window, _| window.toggle_fullscreen()))
-                    .child(Self::tool("delete", Icon::Trash, "Mută în Coș (Delete)", cx, |this, _, cx| {
+                    .child(Self::tool("full", Icon::Fullscreen, comun::t("Pe tot ecranul (F)"), cx, |_, window, _| window.toggle_fullscreen()))
+                    .child(Self::tool("delete", Icon::Trash, comun::t("Mută în Coș (Delete)"), cx, |this, _, cx| {
                         this.deleting = true;
                         cx.notify();
                     }))
@@ -704,7 +768,7 @@ impl Photos {
                 .child(
                     div()
                         .id(id)
-                        .a11y_button(if next { "Poza următoare" } else { "Poza dinainte" })
+                        .a11y_button(if next { comun::t("Poza următoare") } else { comun::t("Poza dinainte") })
                         .size(px(44.))
                         .flex()
                         .items_center()
@@ -758,13 +822,11 @@ impl Photos {
             };
             let content = if failed {
                 let path = self.shown.clone().unwrap_or_default();
-                words("Poza asta nu se deschide", "Fișierul e stricat sau e de un fel pe care Windows nu-l știe.")
-                    .child(div().pt(theme::s_12()).child(Button::new("other", "Deschide cu alt program").on_click(move |_, _, _| {
-                        util::run("rundll32.exe", &format!("shell32.dll,OpenAs_RunDLL {}", path.display()), false);
-                    })))
+                words(comun::t("Poza asta nu se deschide"), comun::t("Fișierul e stricat sau e de un fel pe care Windows nu-l știe."))
+                    .child(div().pt(theme::s_12()).child(Button::new("other", comun::t("Deschide cu alt program")).on_click(move |_, _, _| open_elsewhere(&path))))
             } else if self.path().is_none() {
-                words("Nicio poză deschisă", "Trage una aici sau alege-o.")
-                    .child(div().pt(theme::s_12()).child(Button::new("choose", "Alege o poză").variant(ButtonVariant::Primary).on_click(cx.listener(|this, _, window, cx| this.choose(window, cx)))))
+                words(comun::t("Nicio poză deschisă"), comun::t("Trage una aici sau alege-o."))
+                    .child(div().pt(theme::s_12()).child(Button::new("choose", comun::t("Alege o poză")).variant(ButtonVariant::Primary).on_click(cx.listener(|this, _, window, cx| this.choose(window, cx)))))
             } else {
                 div()
             };
@@ -852,37 +914,37 @@ impl Photos {
         let line = |what: &'static str, value: String| div().flex().flex_col().child(theme::type_detail(div()).child(what)).child(div().child(value));
         let path = self.shown.clone().unwrap_or_default();
         let mut all = div().id("info-panel").w(px(PANEL)).h_full().flex_none().overflow_y_scroll().p(theme::s_16()).flex().flex_col().gap(theme::s_16()).border_l_1().border_color(theme::line());
-        all = all.child(theme::type_page_section(div()).child("Informații")).child(line("Nume", name(&path)));
+        all = all.child(theme::type_page_section(div()).child(comun::t("Informații"))).child(line(comun::t("Nume"), name(&path)));
         if let Some(p) = self.picture() {
             if !p.drawing {
                 let mp = f64::from(p.w) * f64::from(p.h) / 1e6;
-                all = all.child(line("Mărime", if mp >= 1. { format!("{} × {} ({mp:.0} megapixeli)", p.w, p.h) } else { format!("{} × {}", p.w, p.h) }));
+                all = all.child(line(comun::t("Mărime"), if mp >= 1. { comun::f("{} × {} ({} megapixeli)", &[&p.w, &p.h, &format!("{mp:.0}")]) } else { format!("{} × {}", p.w, p.h) }));
             }
-            all = all.child(line("Cât ocupă", megabytes(p.facts.bytes)));
-            all = all.children(p.facts.taken.clone().map(|t| line("Făcută", t)));
-            all = all.children(p.facts.changed.clone().map(|t| line("Modificată", t)));
-            all = all.children(p.facts.camera.clone().map(|t| line("Cu", t)));
+            all = all.child(line(comun::t("Cât ocupă"), megabytes(p.facts.bytes)));
+            all = all.children(p.facts.taken.clone().map(|t| line(comun::t("Făcută"), t)));
+            all = all.children(p.facts.changed.clone().map(|t| line(comun::t("Modificată"), t)));
+            all = all.children(p.facts.camera.clone().map(|t| line(comun::t("Cu"), t)));
         }
-        all.child(line("Folder", path.parent().map(name).unwrap_or_default()))
-            .child(div().child(Button::new("reveal", "Arată în folder").on_click(move |_, _, _| util::reveal(&path.to_string_lossy()))))
+        all.child(line(comun::t("Folder"), path.parent().map(name).unwrap_or_default()))
+            .child(div().child(Button::new("reveal", comun::t("Arată în folder")).on_click(move |_, _, _| util::reveal(&path.to_string_lossy()))))
     }
 
     fn question(&self, cx: &mut Context<Self>) -> Option<AnyElement> {
-        let title = format!("Muți „{}” în Coș?", name(self.path()?));
+        let title = comun::f("Muți „{}” în Coș?", &[&name(self.path()?)]);
         self.deleting.then(|| {
-            let cancel = Button::new("no", "Las-o").key_stop().on_click(cx.listener(|this, _, window, cx| {
+            let cancel = Button::new("no", comun::t("Las-o")).key_stop().on_click(cx.listener(|this, _, window, cx| {
                 this.deleting = false;
                 this.focus.focus(window, cx);
                 cx.notify();
             }));
-            let ok = Button::new("yes", "Mută în Coș").key_stop().on_click(cx.listener(|this, _, window, cx| {
+            let ok = Button::new("yes", comun::t("Mută în Coș")).key_stop().on_click(cx.listener(|this, _, window, cx| {
                 this.recycle(cx);
                 this.focus.focus(window, cx);
             }));
             let e = cx.entity();
             Dialog::new("ask", title)
                 .alert(true)
-                .message("O poți lua înapoi din Coș.")
+                .message(comun::t("O poți lua înapoi din Coș."))
                 .on_dismiss(move |_, _, cx| {
                     e.update(cx, |this, cx| {
                         this.deleting = false;
@@ -918,7 +980,7 @@ impl Render for Photos {
         let stage = self.stage(top, window, cx).into_any_element();
         let film = film.then(|| self.film(wide, cx).into_any_element());
         let keep = self.turned.as_ref().filter(|t| Some(&t.0) == self.path()).map(|(p, _)| {
-            let text = if file::is_jpeg(p) { "Salvează rotirea" } else { "Salvează o copie rotită" };
+            let text = if file::is_jpeg(p) { comun::t("Salvează rotirea") } else { comun::t("Salvează o copie rotită") };
             div().absolute().bottom(px(STRIP + 24.)).left_0().right_0().flex().justify_center().child(motion::appear(
                 div().p(theme::s_4()).rounded(theme::r_12()).bg(theme::overlay()).shadow(theme::elev_float()).child(Button::new("keep", text).variant(ButtonVariant::Primary).on_click(cx.listener(|this, _, window, cx| {
                     this.keep(cx);
@@ -940,7 +1002,11 @@ impl Render for Photos {
             .text_size(theme::fs_14())
             .text_color(theme::text())
             .bg(if full { gpui::black() } else { theme::frame().into() })
+            .capture_key_down(cx.listener(|this, e: &KeyDownEvent, window, cx| {
+                menu::key(this, |t| &mut t.menu, &e.keystroke.key, window, cx);
+            }))
             .on_key_down(cx.listener(|this, e: &KeyDownEvent, window, cx| this.key(e, window, cx)))
+            .on_mouse_down(menu::BUTTON, menu::opens(cx, |t| &mut t.menu, |this, window, cx| this.items(window, cx)))
             .on_drop(cx.listener(|this, paths: &ExternalPaths, window, cx| {
                 if let Some(p) = paths.paths().first() {
                     this.open(p.clone(), window, cx);
@@ -986,6 +1052,7 @@ impl Render for Photos {
                 ))
             }))
             .children(self.question(cx))
+            .children(menu::draw(self.menu.as_ref(), |t| &mut t.menu, window, cx))
             .children(chrome::resize_frame(window))
     }
 }
@@ -1011,6 +1078,10 @@ fn main() {
             comun::apply_look(window);
             cx.new(|cx| Photos::new(open, window, cx))
         });
+        #[cfg(feature = "proba")]
+        if let Ok(w) = &opened {
+            comun::proba::follow((*w).into(), cx);
+        }
         if opened.is_err() {
             cx.quit();
         }

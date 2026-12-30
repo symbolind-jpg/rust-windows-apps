@@ -5,6 +5,7 @@ use std::path::Path;
 
 use smooth_platform::util::{reg_bytes, reg_keys, reg_set_text, reg_set_u32, reg_text, reg_u32};
 use smooth_platform::{apps, util};
+use comun::{f, t};
 use windows::Win32::Graphics::Printing::*;
 use windows::Win32::System::Com::{CLSCTX_ALL, CoCreateInstance};
 use windows::Win32::System::Power::*;
@@ -184,11 +185,11 @@ pub fn allowed(which: &str, installed: &[apps::App]) -> Vec<Allowed> {
 /// "Acum", "azi", "acum 3 zile", from two moments in local time.
 pub fn ago(then: i64, now: i64) -> String {
     match now.div_euclid(86_400) - then.div_euclid(86_400) {
-        ..=0 => "Folosit azi".into(),
-        1 => "Folosit ieri".into(),
-        d @ 2..=19 => format!("Folosit acum {d} zile"),
-        d @ 20..=59 => format!("Folosit acum {d}{} zile", if (1..20).contains(&(d % 100)) { "" } else { " de" }),
-        d => format!("Folosit acum {} luni", d / 30),
+        ..=0 => t("Folosit azi").into(),
+        1 => t("Folosit ieri").into(),
+        d @ 2..=19 => f("Folosit acum {} zile", &[&d]),
+        d @ 20..=59 => f("Folosit acum {} de zile", &[&d]),
+        d => f("Folosit acum {} luni", &[&(d / 30)]),
     }
 }
 

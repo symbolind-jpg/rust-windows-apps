@@ -1,0 +1,596 @@
+Redare
+Playback
+
+Sunet
+Sound
+
+Subtitrare
+Subtitles
+
+Imagine
+Picture
+
+Proporții
+Aspect ratio
+
+Decupare
+Crop
+
+Capitole
+Chapters
+
+Listă
+List
+
+Taste
+Keyboard shortcuts
+
+Despre fișier
+About this file
+
+Spațiu
+Space
+
+Rotița
+Wheel
+
+Ctrl+Rotița
+Ctrl+Wheel
+
+Pornește sau oprește
+Play or pause
+
+Înapoi, înainte 5 secunde
+Back, forward 5 seconds
+
+3 secunde
+3 seconds
+
+10 secunde
+10 seconds
+
+Un minut
+1 minute
+
+5 minute
+5 minutes
+
+Mergi la un moment
+Jump to time
+
+De la început
+From the beginning
+
+Cadrul următor
+Next frame
+
+Mai încet, mai repede
+Slower, faster
+
+Viteza normală
+Normal speed
+
+Repetă o parte: începutul, capătul, gata
+Repeat a part: start, end, off
+
+Mai tare, mai încet
+Louder, quieter
+
+Fără sunet
+Mute
+
+Următoarea pistă de sunet
+Next sound track
+
+Arată sau ascunde
+Show or hide
+
+Următoarea subtitrare
+Next subtitles
+
+Mai devreme, mai târziu
+Earlier, later
+
+Litere mai mari, mai mici
+Larger, smaller letters
+
+Tot ecranul
+Full screen
+
+Fereastră mică
+Small window
+
+Mereu deasupra
+Always on top
+
+Fotografiază cadrul
+Take a snapshot
+
+Mai aproape
+Zoom in
+
+Mai departe
+Zoom out
+
+Rotește
+Rotate
+
+Arată lista
+Show the list
+
+Următorul, cel dinainte
+Next, previous
+
+Capitolul următor, cel dinainte
+Next, previous chapter
+
+Amestecă
+Shuffle
+
+Repetă lista, fișierul, nimic
+Repeat the list, the file, nothing
+
+Salvează lista
+Save the list
+
+Fișier
+File
+
+Folder
+Folder
+
+Adresă de pe internet
+Internet address
+
+Unde
+Location
+
+Mărime
+Size
+
+Durată
+Length
+
+{} cadre pe secundă
+{} frames per second
+
+Minutul, sau minute:secunde, sau ore:minute:secunde.
+The minute, or minutes:seconds, or hours:minutes:seconds.
+
+Scrie de exemplu 12:30.
+Write it like 12:30.
+
+Mergi
+Go
+
+Un film sau o melodie, ori un flux .m3u8.
+A video, a song or an .m3u8 stream.
+
+Adresa începe cu https:// sau http://.
+The address starts with https:// or http://.
+
+Renunță
+Cancel
+
+Pornește{}
+Play{}
+
+Pauză
+Pause
+
+Cel dinainte
+Previous
+
+Următorul
+Next
+
+Viteza este {}
+Speed is {}
+
+Mai repede
+Faster
+
+Mai încet
+Slower
+
+Mergi la un moment…
+Jump to time…
+
+Înapoi un minut
+Back 1 minute
+
+Înainte un minut
+Forward 1 minute
+
+Repetă o parte: începe aici
+Repeat a part: start here
+
+Repetă de la {} până aici
+Repeat from {} to here
+
+Nu mai repeta partea
+Stop repeating the part
+
+Mai tare
+Louder
+
+Mai încet{}
+Quieter{}
+
+Fără subtitrare
+No subtitles
+
+{} (imagini, nu se pot arăta)
+{} (pictures, can't be shown)
+
+Alege un fișier…
+Choose a file…
+
+Mai devreme
+Earlier
+
+Mai târziu
+Later
+
+La timpul din fișier
+Original timing
+
+Litere mai mari
+Larger text
+
+Litere mai mici
+Smaller text
+
+Mărimea normală
+Normal size
+
+Adaugă fișiere…
+Add files…
+
+Golește lista
+Clear the list
+
+Repetă toată lista
+Repeat the whole list
+
+Repetă fișierul ăsta
+Repeat this file
+
+Salvează lista…
+Save the list…
+
+Fișier…
+File…
+
+Folder…
+Folder…
+
+Adresă de pe internet…
+Internet address…
+
+Pista {}
+Track {}
+
+Cum e filmat
+Original
+
+Nimic
+None
+
+Cât să umple fereastra
+Fill the window
+
+2,35:1
+2.35:1
+
+1,85:1
+1.85:1
+
+2,39:1
+2.39:1
+
+Română
+Romanian
+
+Engleză
+English
+
+Franceză
+French
+
+Germană
+German
+
+Spaniolă
+Spanish
+
+Italiană
+Italian
+
+Portugheză
+Portuguese
+
+Maghiară
+Hungarian
+
+Rusă
+Russian
+
+Ucraineană
+Ukrainian
+
+Bulgară
+Bulgarian
+
+Sârbă
+Serbian
+
+Croată
+Croatian
+
+Poloneză
+Polish
+
+Cehă
+Czech
+
+Slovacă
+Slovak
+
+Greacă
+Greek
+
+Turcă
+Turkish
+
+Olandeză
+Dutch
+
+Suedeză
+Swedish
+
+Norvegiană
+Norwegian
+
+Daneză
+Danish
+
+Finlandeză
+Finnish
+
+Japoneză
+Japanese
+
+Coreeană
+Korean
+
+Chineză
+Chinese
+
+Arabă
+Arabic
+
+Ebraică
+Hebrew
+
+Hindi
+Hindi
+
+Deschide întâi filmul, apoi subtitrarea.
+Open the video first, then the subtitles.
+
+Fișierul ăsta nu e nici film, nici muzică, nici subtitrare.
+This file is not a video, music or subtitles.
+
+Continuă de la {}
+Continuing from {}
+
+Capitolul {}
+Chapter {}
+
+Adresa nu răspunde, sau acolo nu e un film pe care Windows știe să-l redea.
+The address does not answer, or there is no video there that Windows can play.
+
+Fișierul nu mai este acolo.
+The file is no longer there.
+
+Fișierul nu se poate reda. Cel mai probabil e stricat sau nu s-a copiat până la capăt.
+The file can't be played. Most likely it is damaged or was not fully copied.
+
+Windows nu știe să redea sunet în formatul {}, sau fișierul e stricat.
+Windows can't play sound in the {} format, or the file is damaged.
+
+Windows nu știe să redea fișierul ăsta, sau fișierul e stricat.
+Windows can't play this file, or the file is damaged.
+
+Windows nu știe să redea imagini în formatul {}.
+Windows can't play pictures in the {} format.
+
+Windows nu știe să redea imaginea filmului.
+Windows can't play the picture of this video.
+
+Imaginea e în formatul HEVC (H.265). Windows îl redă după ce instalezi „HEVC Video Extensions” din Microsoft Store.
+The picture is in the HEVC (H.265) format. Windows plays it once you install “HEVC Video Extensions” from the Microsoft Store.
+
+Imaginea e în formatul AV1. Windows îl redă după ce instalezi „AV1 Video Extension” din Microsoft Store.
+The picture is in the AV1 format. Windows plays it once you install “AV1 Video Extension” from the Microsoft Store.
+
+Aici nu sunt filme sau muzică.
+There are no videos or music here.
+
+Subtitrarea {}
+Subtitles {}
+
+{} (doar ce e în altă limbă)
+{} (only the parts in another language)
+
+Fotografia e în folderul Capturi din Imagini și se poate lipi oriunde.
+The snapshot is saved in Pictures, and you can paste it anywhere.
+
+Fotografia nu s-a putut salva.
+The snapshot could not be saved.
+
+Filmul merge fără sunet: Windows nu știe formatul {}.
+The video plays without sound: Windows does not know the {} format.
+
+Viteza: {}
+Speed: {}
+
+Lista a fost salvată.
+The list was saved.
+
+Lista nu s-a putut salva acolo.
+The list could not be saved there.
+
+Se repetă de la {}. Apasă iar X la capăt.
+Repeating from {}. Press X again at the end.
+
+Se repetă de la {} la {}.
+Repeating from {} to {}.
+
+Capătul trebuie să fie după început.
+The end must come after the start.
+
+Partea nu se mai repetă.
+The part no longer repeats.
+
+Lista se redă amestecat.
+The list plays shuffled.
+
+Lista se redă în ordine.
+The list plays in order.
+
+Sunet: {}
+Sound: {}
+
+Subtitrările sunt fișiere .srt, .vtt, .ass sau .sub.
+Subtitles are .srt, .vtt, .ass or .sub files.
+
+Literele subtitrării: {}%
+Subtitle size: {}%
+
+Proporții: {}
+Aspect ratio: {}
+
+Decupare: {}
+Crop: {}
+
+Fereastra stă deasupra celorlalte.
+The window stays on top of the others.
+
+Fereastra nu mai stă deasupra.
+The window no longer stays on top.
+
+Nu se repetă nimic.
+Nothing repeats.
+
+Se repetă fișierul ăsta.
+This file repeats.
+
+Se repetă toată lista.
+The whole list repeats.
+
+Mărimea imaginii: {}%
+Picture size: {}%
+
+Subtitrarea vine la timpul din fișier.
+The subtitles are back to their original timing.
+
+Subtitrarea vine cu {} ms mai târziu.
+The subtitles come {} ms later.
+
+Subtitrarea vine cu {} ms mai devreme.
+The subtitles come {} ms earlier.
+
+Subtitrare: {}
+Subtitles: {}
+
+Filmul nu are subtitrare. Trage una peste fereastră.
+The video has no subtitles. Drop a subtitle file on the window.
+
+Locul din film
+Position
+
+Volum
+Volume
+
+Înapoi (P)
+Previous (P)
+
+Înainte (N)
+Next (N)
+
+Pauză (Spațiu)
+Pause (Space)
+
+Pornește (Spațiu)
+Play (Space)
+
+Fără sunet (M)
+Mute (M)
+
+Viteza
+Speed
+
+Viteza ([ și ])
+Speed ([ and ])
+
+Subtitrare (S)
+Subtitles (S)
+
+Lista (L)
+List (L)
+
+Mai multe
+More
+
+Tot ecranul (F)
+Full screen (F)
+
+Fereastra mare (I)
+Large window (I)
+
+Mereu deasupra (O)
+Always on top (O)
+
+Deschide (Ctrl+O)
+Open (Ctrl+O)
+
+Trage aici filme, muzică sau foldere.
+Drop videos, music or folders here.
+
+Adaugă fișiere
+Add files
+
+Amestecă (R)
+Shuffle (R)
+
+Se repetă fișierul ăsta (Shift+R)
+This file repeats (Shift+R)
+
+Repetă (Shift+R)
+Repeat (Shift+R)
+
+un fișier
+one file
+
+toată lista
+whole list
+
+Salvează lista (Ctrl+Y)
+Save the list (Ctrl+Y)
+
+Scoate din listă
+Remove from the list
+
+Trage aici un film sau o melodie.
+Drop a video or a song here.
+
+Alege un fișier
+Choose a file
+
+Se aude doar sunetul.
+Only the sound is playing.
+
+Se deschide adresa…
+Opening the address…

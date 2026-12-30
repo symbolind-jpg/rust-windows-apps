@@ -143,9 +143,9 @@ fn open(shows: Shows, area: Area, monitor: Area, id: u64, cx: &mut App) {
 
 /// Starts filming. The film goes into Videos.
 pub fn film(what: What, monitor: Area, cx: &mut App) {
-    let dir = comun::disk::videos().join("Capturi");
+    let dir = comun::disk::ours(&comun::disk::videos(), "Capturi");
     let _ = std::fs::create_dir_all(&dir);
-    let file = comun::disk::free(&dir, &format!("Film {}", crate::keep::moment()), "mp4");
+    let file = comun::disk::free(&dir, &comun::f("Film {}", &[&crate::keep::moment()]), "mp4");
     let on_screen = Area { l: what.area.l + monitor.l, t: what.area.t + monitor.t, r: what.area.r + monitor.l, b: what.area.b + monitor.t };
     let id = what.monitor;
     open(Shows::Film(Film::start(what, file)), on_screen, monitor, id, cx);
@@ -183,7 +183,7 @@ impl Bar {
                     clipboard::write(crate::hwnd(window), &Clip::Files(vec![file.to_string_lossy().into_owned()]));
                     Shows::Made(file)
                 } else {
-                    Shows::Says("Nu am putut filma partea asta de ecran.".into())
+                    Shows::Says(comun::t("Nu am putut filma partea asta de ecran.").into())
                 };
                 self.until = Some(Instant::now() + Duration::from_secs(6));
             }
@@ -242,18 +242,18 @@ impl Render for Bar {
             Shows::Film(f) => {
                 let n = f.now();
                 row.child(div().size(px(10.)).flex_none().rounded(theme::R_FULL).bg(if n.held { theme::text_subtle() } else { theme::danger() }))
-                    .child(words(if n.held { format!("{}  Pauză", length(n.at)) } else { length(n.at) }.into()))
-                    .child(Button::new("hold", if n.held { "Continuă" } else { "Pauză" }).on_click(cx.listener(|this, _, _, _| if let Shows::Film(f) = &this.shows { f.hold() })))
-                    .child(Button::new("stop", "Gata").variant(ButtonVariant::Primary).on_click(cx.listener(|this, _, _, _| if let Shows::Film(f) = &this.shows { f.stop() })))
+                    .child(words(if n.held { format!("{}  {}", length(n.at), comun::t("Pauză")) } else { length(n.at) }.into()))
+                    .child(Button::new("hold", if n.held { comun::t("Continuă") } else { comun::t("Pauză") }).on_click(cx.listener(|this, _, _, _| if let Shows::Film(f) = &this.shows { f.hold() })))
+                    .child(Button::new("stop", comun::t("Gata")).variant(ButtonVariant::Primary).on_click(cx.listener(|this, _, _, _| if let Shows::Film(f) = &this.shows { f.stop() })))
             }
             Shows::Made(file) => {
                 let (see, show) = (file.clone(), file.clone());
-                row.child(words("Filmul e copiat. Ctrl+V".into()))
-                    .child(Button::new("show", "Arată").on_click(cx.listener(move |this, _, window, cx| {
+                row.child(words(comun::t("Filmul e copiat. Ctrl+V").into()))
+                    .child(Button::new("show", comun::t("Arată")).on_click(cx.listener(move |this, _, window, cx| {
                         util::reveal(&show.to_string_lossy());
                         this.close(window, cx);
                     })))
-                    .child(Button::new("see", "Deschide").on_click(cx.listener(move |this, _, window, cx| {
+                    .child(Button::new("see", comun::t("Deschide")).on_click(cx.listener(move |this, _, window, cx| {
                         util::open(&see.to_string_lossy());
                         this.close(window, cx);
                     })))

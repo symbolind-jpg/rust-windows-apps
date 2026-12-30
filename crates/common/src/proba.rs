@@ -17,7 +17,7 @@ fn step(line: &str, window: &mut Window, cx: &mut App) {
         }
         "type" => {
             for c in rest.chars() {
-                let key = Keystroke { modifiers: Modifiers::default(), key: c.to_string(), key_char: Some(c.to_string()), ..Default::default() };
+                let key = Keystroke { modifiers: Modifiers::default(), key: c.to_string(), key_char: Some(c.to_string()) };
                 window.dispatch_keystroke(key, cx);
             }
         }
@@ -29,7 +29,7 @@ fn step(line: &str, window: &mut Window, cx: &mut App) {
             window.dispatch_event(PlatformInput::MouseMove(MouseMoveEvent { position: at, pressed_button: Some(MouseButton::Left), modifiers }), cx);
         }
         "up" => {
-            window.dispatch_event(PlatformInput::MouseUp(MouseUpEvent { button: MouseButton::Left, position: at, modifiers, click_count: 1 }), cx);
+            window.dispatch_event(PlatformInput::MouseUp(MouseUpEvent { button: MouseButton::Left, position: at, modifiers, click_count: n.get(2).map_or(1, |c| *c as usize) }), cx);
         }
         "wheel" => {
             let delta = ScrollDelta::Lines(point(0., n.get(2).copied().unwrap_or(0.)));
@@ -37,6 +37,14 @@ fn step(line: &str, window: &mut Window, cx: &mut App) {
         }
         _ => {}
     }
+}
+
+/// A window over the program's own, which the steps go to while it is open.
+struct Top(AnyWindowHandle);
+impl gpui::Global for Top {}
+
+pub fn on_top(window: AnyWindowHandle, cx: &mut App) {
+    cx.set_global(Top(window));
 }
 
 pub fn follow(window: AnyWindowHandle, cx: &mut App) {
@@ -49,7 +57,9 @@ pub fn follow(window: AnyWindowHandle, cx: &mut App) {
                 continue;
             }
             for line in steps.lines() {
-                if window.update(cx, |_, window, cx| step(line, window, cx)).is_err() {
+                let top = cx.update(|cx| cx.try_global::<Top>().map(|t| t.0));
+                let done = top.is_some_and(|w| w.update(cx, |_, window, cx| step(line, window, cx)).is_ok());
+                if !done && window.update(cx, |_, window, cx| step(line, window, cx)).is_err() {
                     return;
                 }
                 cx.background_executor().timer(Duration::from_millis(40)).await;

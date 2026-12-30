@@ -19,7 +19,9 @@ pub fn safe(s: &str) -> String {
 
 /// What the program with this name in Start may tell.
 pub fn notifier(program: &str) -> Result<ToastNotifier> {
-    ToastNotificationManager::CreateToastNotifierWithId(&HSTRING::from(program))
+    // A trial copy leaves the notices of the real program alone.
+    let own = if cfg!(feature = "proba") { ".Proba" } else { "" };
+    ToastNotificationManager::CreateToastNotifierWithId(&HSTRING::from(format!("{program}{own}")))
 }
 
 pub fn add(n: &ToastNotifier, id: &str, utc: i64, xml: &str) -> Result<()> {

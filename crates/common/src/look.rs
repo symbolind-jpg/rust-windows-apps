@@ -17,6 +17,7 @@ fn dark_frame(hwnd: isize, dark: bool) {
 
 /// Dark or light, accent and material, as chosen in Arke, so the two always match.
 pub fn apply(window: &mut Window) {
+    crate::menu::text_box_words();
     let arke = std::env::var("APPDATA")
         .ok()
         .and_then(|d| std::fs::read_to_string(std::path::Path::new(&d).join(r"Arke\settings.json")).ok())
@@ -47,6 +48,7 @@ pub fn apply(window: &mut Window) {
         && let raw_window_handle::RawWindowHandle::Win32(h) = h.as_raw()
     {
         dark_frame(h.hwnd.get(), dark);
+        crate::title::keep_windows_menu_away(HWND(h.hwnd.get() as *mut _));
     }
     window.refresh();
 }

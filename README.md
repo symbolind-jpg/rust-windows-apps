@@ -1,25 +1,32 @@
 # Rust Apps for Windows
 
-**The everyday Windows programs, rewritten in Rust.** Twelve small, fast apps that share one look and replace the ones Windows 11 ships with: settings, task manager, calculator, photos, notes, video and music, PDF, screenshots and drawing, clock, voice recorder, terminal, camera, calendar and sticky notes.
+**The everyday Windows programs, rewritten in Rust.** Thirteen small, fast apps that share one look and replace the ones Windows 11 ships with: settings, task manager, calculator, photos, notes, video and music, PDF, screenshots and drawing, clock, voice recorder, terminal, camera, calendar, sticky notes and the desktop's right-click menu.
 
 ![The calendar, the terminal, drawing and sticky notes](images/windows.png)
 
-Each is a single file of about 12 MB, drawn on the GPU. No account, no ads, and nothing is sent anywhere. The interface is in Romanian only for now; translations are welcome.
+Each is a single file, drawn on the GPU. No account, no ads, and nothing is sent anywhere. In English and Romanian: they follow Windows, and you can change it in Settings.
 
-| Program | What it is | Instead of |
+| Program | What it does | Instead of |
 | --- | --- | --- |
-| **Settings** | settings, what is running now, disk space, calculator | Settings, Task Manager, Calculator |
+| **Settings** | Wi-Fi, Bluetooth, screens, sound, night light, time, updates, apps, what is running now, disk space, calculator | Settings, Task Manager, Calculator |
 | **Photos** | pictures | Photos |
 | **Notes** | notes and text files | Notepad |
-| **Player** | video and music | Media Player |
-| **PDF** | PDFs | Edge |
+| **Player** | video and music, with subtitles, sound tracks, speed, chapters, playlists and internet addresses | Media Player, VLC |
+| **PDF** | reads, searches, highlights, writes on, signs, fills in, prints and rearranges PDFs | Edge, Acrobat Reader |
 | **Capture** | screenshots, drawing, copying text from the screen, filming it | Snipping Tool, Paint |
 | **Clock** | alarms, timer, stopwatch | Clock |
 | **Recorder** | voice recorder | Sound Recorder |
-| **Terminal** | terminal: PowerShell, cmd, Git Bash, Linux | Windows Terminal |
-| **Camera** | camera: photos and video | Camera |
+| **Terminal** | PowerShell, cmd, Git Bash, Linux | Windows Terminal |
+| **Camera** | photos and video | Camera |
 | **Calendar** | calendar, with Romanian holidays and Orthodox Easter | Calendar |
 | **Sticky** | sticky notes | Sticky Notes |
+| **Desktop** | the menu you get when you right-click the desktop (hold `Shift` for the Windows one) | the one in Windows |
+
+They also open and save files through a window of their own, not the one in Windows.
+
+**In PDF:** find words even in scanned pages, highlight, underline, strike, draw, type anywhere, add notes and pictures, draw or type your signature, fill in forms, turn, move, add, take out and delete pages, open files with a password, make a file smaller for e-mail. What you add is saved as standard PDF notes, so other readers show it too. A signature here is a picture, not an electronic one with a certificate.
+
+**In Player:** `F1` shows every key. `.srt`, `.ass`, `.vtt` and `.sub` subtitles, with their size and delay; picture subtitles (PGS, VobSub) are not shown, and films with only DTS or TrueHD sound play without it.
 
 **Install:** download `rust-windows-apps.zip` from [Releases](../../releases/latest), unzip it and run this in its folder:
 
@@ -31,8 +38,8 @@ It installs for the current user, without administrator rights. The programs are
 
 **After installing:** `PrtScn` and `Win+Shift+S` let you pick a part of the screen and copy it, ready to paste (open Capture from Start to draw on it), `Win+Shift+T` copies the text in a part of the screen, `Win+Shift+R` films it and, pressed again, stops, `Win+I` opens our Settings, `Ctrl+Shift+Esc` shows what is running, and right-clicking a folder opens it in our Terminal. Files open with these programs once you choose them in Windows, under Default apps.
 
-**What it does not do:** it does not replace Windows underneath. Updates, antivirus and your password stay with Windows, and our Settings sends you there when needed. Camera is new: photos were tried on one laptop, video has not been tried yet.
+**What it does not do:** it does not replace Windows underneath. The sign-in screen, the question before a program gets administrator rights, antivirus, your password and the choice of default apps stay with Windows, and our Settings sends you there when needed. Programs that are not in this list keep Windows' own file windows and menus. Camera is new: photos were tried on one laptop, video has not been tried yet.
 
 **Build:** Rust 1.100 and the Visual Studio C++ tools, then `sh build.sh`. The programs land in `target/release-fast`, where `install.ps1` finds them.
 
-**Credits:** This is a modified version, dated December 2026, of parts of [Arke](https://github.com/Koimsurai/Arke) (Copyright (C) 2026 Koimsurai, AGPL-3.0) and [Smooth](https://github.com/fursonek/smooth) (GPL-3.0). It is not made or endorsed by their authors. Windows are drawn with [GPUI](https://www.gpui.rs) (Apache-2.0). Licensed under [AGPL-3.0](LICENSE). Written together with Claude.
+**Credits:** This is a modified version, dated December 2026, of parts of [Arke](https://github.com/Koimsurai/Arke) (Copyright (C) 2026 Koimsurai, AGPL-3.0) and [Smooth](https://github.com/fursonek/smooth) (GPL-3.0). It is not made or endorsed by their authors. Windows are drawn with [GPUI](https://www.gpui.rs) (Apache-2.0). The licences of all the libraries inside are in [THIRD-PARTY-LICENSES.txt](THIRD-PARTY-LICENSES.txt). Licensed under [AGPL-3.0](LICENSE). Written together with Claude.

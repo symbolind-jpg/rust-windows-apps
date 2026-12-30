@@ -15,6 +15,8 @@ use arke_ui::keynav;
 use arke_ui::motion;
 use arke_ui::text_input::{self, InputEvent, TextInput};
 use arke_ui::theme::{self, UiFont as _};
+use comun::{f, t};
+use comun::menu;
 use gpui::{AnyElement, App, Context, Entity, FocusHandle, KeyDownEvent, PathBuilder, ScrollEvent, SharedString, Window, WindowControlArea, canvas, div, point, prelude::*, px, size};
 use smooth_platform::util;
 
@@ -35,6 +37,7 @@ impl Page {
 }
 
 struct Clock {
+    menu: Option<menu::Menu<Self>>,
     focus: FocusHandle,
     page: Page,
     kept: Kept,
@@ -88,7 +91,7 @@ fn ring(part: f32) -> impl IntoElement {
 
 impl Clock {
     fn new(page: Page, window: &mut Window, cx: &mut Context<Self>) -> Self {
-        let label = cx.new(|cx| TextInput::new("Nume (dacă vrei)", cx).key_stop());
+        let label = cx.new(|cx| TextInput::new(t("Nume (dacă vrei)"), cx).key_stop());
         label.update(cx, |l, _| l.set_max_len(60));
         cx.subscribe_in(&label, window, |this, _, e: &InputEvent, window, cx| match e {
             InputEvent::Confirm => this.keep_edited(window, cx),
@@ -128,7 +131,7 @@ impl Clock {
         if kept.length == 0 {
             kept.length = 300;
         }
-        let this = Self { focus: cx.focus_handle(), page, kept, editing: None, label, watched: Duration::ZERO, since: None, laps: vec![], refused: false };
+        let this = Self { focus: cx.focus_handle(), page, kept, editing: None, label, watched: Duration::ZERO, since: None, laps: vec![], refused: false, menu: None };
         this.focus.focus(window, cx);
         // Half a year ahead, counted again from today.
         this.tell(cx);
@@ -150,7 +153,7 @@ impl Clock {
         self.ask(move || ring::alarms(ID, &alarms), cx);
     }
     fn tell_timer(&self, cx: &mut Context<Self>) {
-        let ends = (self.kept.ends > 0).then(|| (self.kept.ends, format!("Au trecut {}", when::far(self.kept.length))));
+        let ends = (self.kept.ends > 0).then(|| (self.kept.ends, f("Au trecut {}", &[&when::far(self.kept.length)])));
         self.ask(move || ring::timer(ID, ends), cx);
     }
     fn ask(&self, what: impl FnOnce() -> windows::core::Result<()> + Send + 'static, cx: &mut Context<Self>) {
@@ -253,6 +256,46 @@ impl Clock {
         cx.notify();
     }
 
+    fn new_alarm() -> menu::Item<Self> {
+        menu::Item::new(t("Alarmă nouă"), |this: &mut Self, window, cx| this.edit(None, window, cx)).icon(Icon::Plus).keys("Ctrl+N")
+    }
+
+    /// The menu of the page that is open.
+    fn items(&self) -> Vec<menu::Item<Self>> {
+        use menu::Item;
+        match self.page {
+            Page::Alarms if self.editing.is_some() => vec![],
+            Page::Alarms => vec![Self::new_alarm()],
+            Page::Timer => {
+                let (runs, length) = (self.kept.ends > 0, self.kept.length);
+                let still = !runs && self.kept.left == 0;
+                vec![
+                    Item::new(if runs { t("Pauză") } else if still { t("Pornește") } else { t("Continuă") }, |this: &mut Self, _, cx| this.timer_go(cx)).icon(if runs { Icon::Pause } else { Icon::PlayBadge }).keys(t("Spațiu")),
+                    Item::new(t("De la capăt"), move |this: &mut Self, _, cx| this.timer_set(length, cx)).icon(Icon::Undo).can(!still),
+                ]
+            }
+            Page::Watch => {
+                let (runs, some) = (self.since.is_some(), !self.watch_time().is_zero());
+                vec![
+                    Item::new(if runs { t("Oprește") } else if some { t("Continuă") } else { t("Pornește") }, |this: &mut Self, _, cx| this.watch_go(cx)).icon(if runs { Icon::Pause } else { Icon::PlayBadge }).keys(t("Spațiu")),
+                    Item::new(t("Tură"), |this: &mut Self, _, cx| {
+                        this.laps.push(this.watch_time());
+                        cx.notify();
+                    })
+                    .icon(Icon::Plus)
+                    .can(runs),
+                    Item::new(t("La zero"), |this: &mut Self, _, cx| {
+                        this.watched = Duration::ZERO;
+                        this.laps.clear();
+                        cx.notify();
+                    })
+                    .icon(Icon::Undo)
+                    .can(some && !runs),
+                ]
+            }
+        }
+    }
+
     fn key(&mut self, e: &KeyDownEvent, window: &mut Window, cx: &mut Context<Self>) {
         let (key, m) = (e.keystroke.key.as_str(), e.keystroke.modifiers);
         match key {
@@ -284,7 +327,7 @@ impl Clock {
             }
         };
         let small = |id: &'static str, up: bool, cx: &mut Context<Self>| {
-            Self::icon(id, Icon::ArrowUp, if up { "Mai mult" } else { "Mai puțin" }, cx, move |this, cx| step(this, if up { 1 } else { -1 }, cx)).turn(if up { 0. } else { std::f32::consts::PI })
+            Self::icon(id, Icon::ArrowUp, if up { t("Mai mult") } else { t("Mai puțin") }, cx, move |this, cx| step(this, if up { 1 } else { -1 }, cx)).turn(if up { 0. } else { std::f32::consts::PI })
         };
         let (up, down) = if id == "hour" { ("hour-up", "hour-down") } else { ("minute-up", "minute-down") };
         div()
@@ -304,11 +347,11 @@ impl Clock {
 
     fn editor(&self, a: &Alarm, new: bool, window: &Window, cx: &mut Context<Self>) -> AnyElement {
         let id = a.id;
-        let days = DAYS.iter().enumerate().map(|(i, (short, name))| {
+        let days = DAYS.iter().enumerate().map(|(i, (_, name))| {
             let on = a.days & (1 << i) != 0;
             div()
                 .id(*name)
-                .a11y_toggle(*name, on)
+                .a11y_toggle(when::day(i), on)
                 .size(px(40.))
                 .flex()
                 .items_center()
@@ -316,7 +359,7 @@ impl Clock {
                 .rounded(theme::R_FULL)
                 .cursor_pointer()
                 .map(|d| if on { d.bg(theme::signal()).text_color(theme::on_signal()) } else { d.bg(theme::wash()).hover(|s| s.bg(theme::wash_strong())) })
-                .child(*short)
+                .child(when::day_short(i))
                 .on_click(cx.listener(move |this, _, _, cx| {
                     if let Some((a, _)) = &mut this.editing {
                         a.days ^= 1 << i;
@@ -327,7 +370,7 @@ impl Clock {
         let mut then = a.clone();
         let now = util::local_now();
         then.arm(now);
-        let next = then.rings(now, 1).first().map(|t| format!("Sună peste {}", when::far(t - now)));
+        let next = then.rings(now, 1).first().map(|at| f("Sună peste {}", &[&when::far(at - now)]));
         div()
             .flex_1()
             .flex()
@@ -351,16 +394,16 @@ impl Clock {
                 div()
                     .flex()
                     .gap(theme::s_8())
-                    .when(!new, |d| d.child(Button::new("remove", "Șterge").variant(ButtonVariant::QuietDanger).on_click(cx.listener(move |this, _, window, cx| this.remove(id, window, cx)))))
-                    .child(Button::new("leave", "Renunț").on_click(cx.listener(|this, _, window, cx| this.leave(window, cx))))
-                    .child(Button::new("keep", "Salvează").variant(ButtonVariant::Primary).on_click(cx.listener(|this, _, window, cx| this.keep_edited(window, cx)))),
+                    .when(!new, |d| d.child(Button::new("remove", t("Șterge")).variant(ButtonVariant::QuietDanger).on_click(cx.listener(move |this, _, window, cx| this.remove(id, window, cx)))))
+                    .child(Button::new("leave", t("Renunț")).on_click(cx.listener(|this, _, window, cx| this.leave(window, cx))))
+                    .child(Button::new("keep", t("Salvează")).variant(ButtonVariant::Primary).on_click(cx.listener(|this, _, window, cx| this.keep_edited(window, cx)))),
             )
             .into_any_element()
     }
 
     fn alarms(&self, cx: &mut Context<Self>) -> AnyElement {
         let now = util::local_now();
-        let add = Button::new("add", "Alarmă nouă").variant(ButtonVariant::Primary).on_click(cx.listener(|this, _, window, cx| this.edit(None, window, cx)));
+        let add = Button::new("add", t("Alarmă nouă")).variant(ButtonVariant::Primary).on_click(cx.listener(|this, _, window, cx| this.edit(None, window, cx)));
         if self.kept.alarms.is_empty() {
             return div()
                 .flex_1()
@@ -369,18 +412,32 @@ impl Clock {
                 .items_center()
                 .justify_center()
                 .gap(theme::s_4())
-                .child(theme::type_page_section(div()).child("Nicio alarmă"))
-                .child(div().text_color(theme::text_muted()).child("Sună și cu programul închis, cât timp PC-ul e pornit."))
+                .child(theme::type_page_section(div()).child(t("Nicio alarmă")))
+                .child(div().text_color(theme::text_muted()).child(t("Sună și cu programul închis, cât timp PC-ul e pornit.")))
                 .child(div().pt(theme::s_12()).child(add))
                 .into_any_element();
         }
         let next = self.kept.alarms.iter().filter_map(|a| a.rings(now, 1).first().copied()).min();
         let rows = self.kept.alarms.iter().map(|a| {
-            let (id, on, again) = (a.id, a.is_on(now), a.clone());
+            let (id, on, again, asked) = (a.id, a.is_on(now), a.clone(), a.clone());
             let about = if a.label.is_empty() { a.days_said(now) } else { format!("{} · {}", a.label, a.days_said(now)) };
             let me = cx.entity();
             div()
                 .id(("alarm", id))
+                .on_mouse_down(
+                    menu::BUTTON,
+                    menu::opens(cx, |t| &mut t.menu, move |_, _, _| {
+                        let one = asked.clone();
+                        vec![
+                            menu::Item::new(if on { t("Oprește alarma") } else { t("Pornește alarma") }, move |this: &mut Self, _, cx| this.turn(id, !on, cx)).icon(Icon::Power),
+                            menu::Item::new(t("Schimbă"), move |this: &mut Self, window, cx| this.edit(Some(one.clone()), window, cx)).icon(Icon::Rename),
+                            menu::Item::line(),
+                            menu::Item::new(t("Șterge"), move |this: &mut Self, window, cx| this.remove(id, window, cx)).icon(Icon::Trash).danger(),
+                            menu::Item::line(),
+                            Self::new_alarm(),
+                        ]
+                    }),
+                )
                 .w_full()
                 .px(theme::s_16())
                 .py(theme::s_12())
@@ -392,7 +449,7 @@ impl Clock {
                 .shadow(theme::elev_1())
                 .cursor_pointer()
                 .hover(|s| s.bg(theme::wash()))
-                .a11y_button(format!("Schimbă alarma de la {}", a.clock()))
+                .a11y_button(f("Schimbă alarma de la {}", &[&a.clock()]))
                 .on_click(cx.listener(move |this, _, window, cx| this.edit(Some(again.clone()), window, cx)))
                 .child(
                     div()
@@ -402,7 +459,7 @@ impl Clock {
                         .child(big(a.clock(), 36.))
                         .child(div().text_size(theme::fs_12()).text_color(theme::text_muted()).overflow_hidden().whitespace_nowrap().text_ellipsis().child(about)),
                 )
-                .child(Switch::new(("on", id), on).label(format!("Alarma de la {}", a.clock())).claim(true).on_toggle(move |on, _, cx| me.update(cx, |this, cx| this.turn(id, on, cx))))
+                .child(Switch::new(("on", id), on).label(f("Alarma de la {}", &[&a.clock()])).claim(true).on_toggle(move |on, _, cx| me.update(cx, |this, cx| this.turn(id, on, cx))))
         });
         div()
             .id("alarms")
@@ -418,7 +475,7 @@ impl Clock {
                     .flex()
                     .items_center()
                     .pb(theme::s_4())
-                    .child(div().flex_1().text_color(theme::text_muted()).child(next.map_or_else(|| "Toate sunt oprite".to_owned(), |t| format!("Următoarea sună peste {}", when::far(t - now)))))
+                    .child(div().flex_1().text_color(theme::text_muted()).child(next.map_or_else(|| t("Toate sunt oprite").to_owned(), |at| f("Următoarea sună peste {}", &[&when::far(at - now)]))))
                     .child(add),
             )
             .children(rows)
@@ -434,16 +491,16 @@ impl Clock {
         let part = left as f32 / k.length.max(1) as f32;
         let length = k.length;
         let around = |id: &'static str, by: i64, cx: &mut Context<Self>| {
-            Button::new(id, if by > 0 { "+1 min" } else { "−1 min" }).variant(ButtonVariant::Subtle).disabled(!still).on_click(cx.listener(move |this, _, _, cx| this.timer_set(length + by, cx)))
+            Button::new(id, if by > 0 { t("+1 min") } else { t("−1 min") }).variant(ButtonVariant::Subtle).disabled(!still).on_click(cx.listener(move |this, _, _, cx| this.timer_set(length + by, cx)))
         };
         let quick = [1i64, 3, 5, 10, 15, 30, 60].map(|m| {
-            components::segment(div().id(("quick", m as usize)).a11y_toggle(format!("{m} minute"), length == m * 60), length == m * 60, theme::text_muted())
+            components::segment(div().id(("quick", m as usize)).a11y_toggle(if m == 1 { t("1 minute").to_owned() } else { f("{} minute", &[&m]) }, length == m * 60), length == m * 60, theme::text_muted())
                 .h(theme::h_ctl())
                 .px(theme::s_12())
                 .flex()
                 .items_center()
                 .cursor_pointer()
-                .child(if m == 60 { "1 h".to_owned() } else { m.to_string() })
+                .child(if m == 60 { t("1 h").to_owned() } else { m.to_string() })
                 .on_click(cx.listener(move |this, _, _, cx| this.timer_set(m * 60, cx)))
         });
         div()
@@ -464,7 +521,7 @@ impl Clock {
                     .child(ring(part))
                     .child(big(when::counted(left), 56.))
                     .child(div().h(theme::h_ctl()).flex().items_center().map(|d| {
-                        if still { d.child(around("less", -60, cx)).child(around("more", 60, cx)) } else { d.text_color(theme::text_muted()).child(if runs { "Sună și cu programul închis" } else { "Pe pauză" }) }
+                        if still { d.child(around("less", -60, cx)).child(around("more", 60, cx)) } else { d.text_color(theme::text_muted()).child(if runs { t("Sună și cu programul închis") } else { t("Pe pauză") }) }
                     })),
             )
             .child(Segmented::new().into_div().children(quick))
@@ -472,8 +529,8 @@ impl Clock {
                 div()
                     .flex()
                     .gap(theme::s_8())
-                    .child(Button::new("zero", "De la capăt").disabled(still).on_click(cx.listener(move |this, _, _, cx| this.timer_set(length, cx))))
-                    .child(Button::new("go", if runs { "Pauză" } else if still { "Pornește" } else { "Continuă" }).variant(ButtonVariant::Primary).on_click(cx.listener(|this, _, _, cx| this.timer_go(cx)))),
+                    .child(Button::new("zero", t("De la capăt")).disabled(still).on_click(cx.listener(move |this, _, _, cx| this.timer_set(length, cx))))
+                    .child(Button::new("go", if runs { t("Pauză") } else if still { t("Pornește") } else { t("Continuă") }).variant(ButtonVariant::Primary).on_click(cx.listener(|this, _, _, cx| this.timer_go(cx)))),
             )
             .into_any_element()
     }
@@ -489,7 +546,7 @@ impl Clock {
                 .py(theme::s_8())
                 .border_b_1()
                 .border_color(theme::line())
-                .child(div().w(px(72.)).text_color(theme::text_muted()).child(format!("Tura {}", i + 1)))
+                .child(div().w(px(72.)).text_color(theme::text_muted()).child(f("Tura {}", &[&(i + 1)])))
                 .child(div().flex_1().child(when::exact(ms(t.saturating_sub(before)))))
                 .child(div().text_color(theme::text_muted()).child(when::exact(ms(*t))))
         });
@@ -508,18 +565,18 @@ impl Clock {
                     .flex()
                     .gap(theme::s_8())
                     .child(if runs {
-                        Button::new("lap", "Tură").on_click(cx.listener(|this, _, _, cx| {
+                        Button::new("lap", t("Tură")).on_click(cx.listener(|this, _, _, cx| {
                             this.laps.push(this.watch_time());
                             cx.notify();
                         }))
                     } else {
-                        Button::new("zero", "La zero").disabled(time.is_zero()).on_click(cx.listener(|this, _, _, cx| {
+                        Button::new("zero", t("La zero")).disabled(time.is_zero()).on_click(cx.listener(|this, _, _, cx| {
                             this.watched = Duration::ZERO;
                             this.laps.clear();
                             cx.notify();
                         }))
                     })
-                    .child(Button::new("go", if runs { "Oprește" } else if time.is_zero() { "Pornește" } else { "Continuă" }).variant(ButtonVariant::Primary).on_click(cx.listener(|this, _, _, cx| this.watch_go(cx)))),
+                    .child(Button::new("go", if runs { t("Oprește") } else if time.is_zero() { t("Pornește") } else { t("Continuă") }).variant(ButtonVariant::Primary).on_click(cx.listener(|this, _, _, cx| this.watch_go(cx)))),
             )
             .child(div().id("laps").flex_1().min_h_0().w(px(328.)).overflow_y_scroll().children(laps))
             .into_any_element()
@@ -533,7 +590,7 @@ impl Render for Clock {
         for (p, name) in Page::ALL {
             let on = self.page == p;
             tabs = tabs.child(
-                components::segment(div().id(name).a11y_toggle(name, on), on, theme::text_muted()).h(theme::h_ctl()).px(theme::s_16()).flex().items_center().cursor_pointer().child(name).on_click(cx.listener(move |this, _, window, cx| {
+                components::segment(div().id(name).a11y_toggle(t(name), on), on, theme::text_muted()).h(theme::h_ctl()).px(theme::s_16()).flex().items_center().cursor_pointer().child(t(name)).on_click(cx.listener(move |this, _, window, cx| {
                     this.page = p;
                     this.leave(window, cx);
                 })),
@@ -556,7 +613,11 @@ impl Render for Clock {
             .text_size(theme::fs_14())
             .text_color(theme::text())
             .bg(theme::frame())
+            .capture_key_down(cx.listener(|this, e: &KeyDownEvent, window, cx| {
+                menu::key(this, |t| &mut t.menu, &e.keystroke.key, window, cx);
+            }))
             .on_key_down(cx.listener(|this, e: &KeyDownEvent, window, cx| this.key(e, window, cx)))
+            .on_mouse_down(menu::BUTTON, menu::opens(cx, |t| &mut t.menu, |this, _, _| this.items()))
             .child(
                 div()
                     .h(theme::h_bar())
@@ -581,9 +642,10 @@ impl Render for Clock {
                     .rounded(theme::r_paper())
                     .shadow(theme::elev_2())
                     .child(div().pt(theme::s_16()).flex().justify_center().child(tabs))
-                    .when(self.refused, |d| d.child(div().px(theme::s_16()).pt(theme::s_12()).text_center().text_color(theme::danger()).child("Windows nu mă lasă să sun. Verifică dacă notificările sunt pornite.")))
+                    .when(self.refused, |d| d.child(div().px(theme::s_16()).pt(theme::s_12()).text_center().text_color(theme::danger()).child(t("Windows nu mă lasă să sun. Verifică dacă notificările sunt pornite."))))
                     .child(body),
             )
+            .children(menu::draw(self.menu.as_ref(), |t| &mut t.menu, window, cx))
             .children(chrome::resize_frame(window))
     }
 }

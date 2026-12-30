@@ -11,6 +11,7 @@ use arke_ui::components::IconButton;
 use arke_ui::motion;
 use arke_ui::text_input;
 use arke_ui::theme::{self, UiFont as _};
+use comun::menu;
 use gpui::{AnyWindowHandle, App, Bounds, Context, Entity, Focusable as _, Global, KeyDownEvent, Pixels, Rgba, Window, WindowBounds, WindowControlArea, div, point, prelude::*, px, rgb, size};
 use notite::editor::{Editor, EditorEvent};
 use serde_json::{Value, json};
@@ -175,6 +176,7 @@ fn show_left(cx: &mut App) {
 }
 
 struct View {
+    menu: Option<menu::Menu<Self>>,
     id: u64,
     color: usize,
     pinned: bool,
@@ -195,7 +197,7 @@ impl View {
         let editor = cx.new(|cx| {
             let mut e = Editor::new(LETTERS, window, cx);
             e.pad = 14.;
-            e.open(s.text.clone(), true, false, "Scrie aici", false, cx);
+            e.open(s.text.clone(), true, false, comun::t("Scrie aici"), false, cx);
             e
         });
         cx.subscribe(&editor, move |_, e, event: &EditorEvent, cx| {
@@ -228,7 +230,7 @@ impl View {
             on_top(window, true);
         }
         editor.read(cx).focus_handle(cx).focus(window, cx);
-        Self { id, color: s.color, pinned: s.pinned, editor }
+        Self { id, color: s.color, pinned: s.pinned, editor, menu: None }
     }
 
     fn add(&self, window: &Window, cx: &mut Context<Self>) {
@@ -253,6 +255,38 @@ impl View {
         window.remove_window();
     }
 
+    fn pin(&mut self, window: &Window, cx: &mut Context<Self>) {
+        self.pinned = !self.pinned;
+        let on = self.pinned;
+        on_top(window, on);
+        slip(self.id, cx, |s| s.pinned = on);
+        cx.notify();
+    }
+
+    /// Put away; it comes back when the program is started again.
+    fn put_away(&self, window: &mut Window, cx: &mut Context<Self>) {
+        let id = self.id;
+        slip(id, cx, |s| s.away = true);
+        let all = cx.global_mut::<All>();
+        all.open.retain(|o| o.0 != id);
+        all.slips.retain(|s| s.id != id || !s.text.trim().is_empty());
+        save_now(cx);
+        window.remove_window();
+    }
+
+    /// The menu of the bars; the text has its own.
+    fn items(&self) -> Vec<menu::Item<Self>> {
+        use menu::Item;
+        vec![
+            Item::new(comun::t("Alt bilet"), |this: &mut Self, window, cx| this.add(window, cx)).icon(Icon::Plus).keys("Ctrl+N"),
+            Item::new(comun::t("Arată-le pe toate"), |_: &mut Self, _, cx| cx.defer(show_all)).icon(Icon::ViewGrid),
+            Item::new(comun::t("Ține-l deasupra"), |this: &mut Self, window, cx| this.pin(window, cx)).icon(Icon::Pin).on(self.pinned),
+            Item::line(),
+            Item::new(comun::t("Strânge"), |this: &mut Self, window, cx| this.put_away(window, cx)).icon(Icon::Close),
+            Item::new(comun::t("Aruncă"), |this: &mut Self, window, cx| this.remove(window, cx)).icon(Icon::Trash).danger(),
+        ]
+    }
+
     fn key(&self, e: &KeyDownEvent, window: &mut Window, cx: &mut Context<Self>) {
         if e.keystroke.modifiers.control && e.keystroke.key == "n" {
             self.add(window, cx);
@@ -267,7 +301,7 @@ impl Render for View {
         let awake = window.is_window_active();
         let hint = |t: &'static str| move |_: &mut Window, cx: &mut App| gpui::AnyView::from(cx.new(|_| comun::Hint(t.into())));
         let dots = COLORS.iter().enumerate().map(|(i, (name, c))| {
-            div().id(*name).a11y_toggle(*name, i == self.color).p(px(3.)).cursor_pointer().child(div().size(px(13.)).rounded(theme::R_FULL).bg(rgb(*c)).when(i == self.color, |d| d.border_2().border_color(theme::text()))).on_click(cx.listener(move |this, _, _, cx| {
+            div().id(*name).a11y_toggle(comun::t(name), i == self.color).p(px(3.)).cursor_pointer().child(div().size(px(13.)).rounded(theme::R_FULL).bg(rgb(*c)).when(i == self.color, |d| d.border_2().border_color(theme::text()))).on_click(cx.listener(move |this, _, _, cx| {
                 this.color = i;
                 slip(this.id, cx, |s| s.color = i);
                 cx.notify();
@@ -286,7 +320,11 @@ impl Render for View {
             .text_size(theme::fs_14())
             .text_color(theme::text())
             .bg(paper(self.color))
+            .capture_key_down(cx.listener(|this, e: &KeyDownEvent, window, cx| {
+                menu::key(this, |t| &mut t.menu, &e.keystroke.key, window, cx);
+            }))
             .on_key_down(cx.listener(|this, e: &KeyDownEvent, window, cx| this.key(e, window, cx)))
+            .on_mouse_down(menu::BUTTON, menu::opens(cx, |t| &mut t.menu, |this, _, _| this.items()))
             .child(
                 div()
                     .h(px(34.))
@@ -294,31 +332,18 @@ impl Render for View {
                     .flex()
                     .items_center()
                     .px(theme::s_4())
-                    .child(tools(div()).child(IconButton::new("new", Icon::Plus, "Alt bilet").quiet().tooltip(hint("Alt bilet (Ctrl+N)")).on_click(cx.listener(|this, _, window, cx| this.add(window, cx)))))
+                    .child(tools(div()).child(IconButton::new("new", Icon::Plus, comun::t("Alt bilet")).quiet().tooltip(hint("Alt bilet (Ctrl+N)")).on_click(cx.listener(|this, _, window, cx| this.add(window, cx)))))
                     .child(div().id("drag").h_full().flex_1().caption_area(WindowControlArea::Drag))
                     .child(
                         tools(div().flex())
-                            .child(IconButton::new("pin", Icon::Pin, "Ține-l deasupra").quiet().selected(pinned).tooltip(hint(if pinned { "Lasă-l printre ferestre" } else { "Ține-l deasupra" })).on_click(cx.listener(|this, _, window, cx| {
-                                this.pinned = !this.pinned;
-                                let on = this.pinned;
-                                on_top(window, on);
-                                slip(this.id, cx, |s| s.pinned = on);
-                                cx.notify();
-                            })))
-                            .child(IconButton::new("remove", Icon::Trash, "Aruncă").quiet().tooltip(hint("Aruncă (textul rămâne în Coș)")).on_click(cx.listener(|this, _, window, cx| this.remove(window, cx))))
-                            .child(IconButton::new("away", Icon::Close, "Strânge").quiet().tooltip(hint("Strânge-l; revine din Start")).on_click(cx.listener(|this, _, window, cx| {
-                                let id = this.id;
-                                slip(id, cx, |s| s.away = true);
-                                let all = cx.global_mut::<All>();
-                                all.open.retain(|o| o.0 != id);
-                                all.slips.retain(|s| s.id != id || !s.text.trim().is_empty());
-                                save_now(cx);
-                                window.remove_window();
-                            }))),
+                            .child(IconButton::new("pin", Icon::Pin, comun::t("Ține-l deasupra")).quiet().selected(pinned).tooltip(hint(if pinned { comun::t("Lasă-l printre ferestre") } else { comun::t("Ține-l deasupra") })).on_click(cx.listener(|this, _, window, cx| this.pin(window, cx))))
+                            .child(IconButton::new("remove", Icon::Trash, comun::t("Aruncă")).quiet().tooltip(hint("Aruncă (textul rămâne în Coș)")).on_click(cx.listener(|this, _, window, cx| this.remove(window, cx))))
+                            .child(IconButton::new("away", Icon::Close, comun::t("Strânge")).quiet().tooltip(hint("Strânge-l; revine din Start")).on_click(cx.listener(|this, _, window, cx| this.put_away(window, cx)))),
                     ),
             )
             .child(div().flex_1().min_h_0().child(self.editor.clone()))
             .child(tools(div().flex_none().h(px(26.)).px(theme::s_8()).flex().items_center().children(dots)))
+            .children(menu::draw(self.menu.as_ref(), |t| &mut t.menu, window, cx))
             .children(chrome::resize_frame(window))
     }
 }

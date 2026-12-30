@@ -3,9 +3,12 @@
 use std::path::PathBuf;
 use std::time::{Duration, Instant};
 
+use smooth_platform::image::Pixels;
 use windows::Win32::Media::{timeBeginPeriod, timeEndPeriod};
 use windows::Win32::System::Power::{ES_CONTINUOUS, ES_DISPLAY_REQUIRED, ES_SYSTEM_REQUIRED, SetThreadExecutionState};
 
+use crate::container::{self, Kind};
+use crate::list;
 use crate::engine::{OpenRequest, Opened, Player, PlayerEvent};
 
 pub enum Do {
@@ -16,6 +19,16 @@ pub enum Do {
     Seek(f64),
     Volume(f64),
     Rate(f64),
+    /// The next picture, and stay on it.
+    Step,
+    /// Plays this sound track, by its number.
+    Sound(u32),
+    /// From one place to another, over and over.
+    Loop(Option<(f64, f64)>),
+    /// Turns the picture, in degrees to the right.
+    Turn(u16),
+    /// Asks for the picture shown now.
+    Photo,
 }
 
 pub enum Said {
@@ -25,6 +38,7 @@ pub enum Said {
     At(f64),
     Playing(bool),
     Ended,
+    Photo(Option<Pixels>),
     Resized { width: u32, height: u32, handles: Vec<u64> },
 }
 
@@ -42,6 +56,7 @@ pub fn run(asked: &flume::Receiver<Do>, say: &dyn Fn(u64, Said) -> bool) {
     let mut told = Instant::now();
     let mut precise = false;
     let mut picture = false;
+    let mut round: Option<(f64, f64)> = None;
     let mut awake = ES_CONTINUOUS;
     loop {
         let busy = playing || Instant::now() < busy_until;
@@ -82,12 +97,18 @@ pub fn run(asked: &flume::Receiver<Do>, say: &dyn Fn(u64, Said) -> bool) {
                     now = None;
                     seek = None;
                     playing = false;
+                    round = None;
                     let Some(adapter_luid) = gpui_windows::adapter_luid() else {
                         say(id, Said::Failed("no adapter".into()));
                         continue;
                     };
-                    let request = OpenRequest { path: &path, adapter_luid, arke_pid: std::process::id(), max_width: 3840, max_height: 2160 };
-                    match Player::open(&request) {
+                    let request = OpenRequest { path: &path, adapter_luid, arke_pid: std::process::id(), max_width: 3840, max_height: 2160, changes: vec![] };
+                    // Windows refuses a film whose only sound it doesn't know: then without it.
+                    let opened = Player::open(&request).or_else(|e| {
+                        let changes = if list::is_address(&path) { vec![] } else { container::look(&path).filter(|i| i.of(Kind::Picture).next().is_some()).map(|i| i.silence).unwrap_or_default() };
+                        if changes.is_empty() { Err(e) } else { Player::open(&OpenRequest { changes, ..request }).map_err(|_| e) }
+                    });
+                    match opened {
                         Ok((p, opened)) => {
                             picture = opened.width > 0;
                             p.set_volume(volume);
@@ -108,12 +129,20 @@ pub fn run(asked: &flume::Receiver<Do>, say: &dyn Fn(u64, Said) -> bool) {
                 // While the bar is dragged only the last place matters.
                 Do::Seek(to) => seek = Some(to),
                 other => {
-                    let Some((_, p)) = &now else { continue };
+                    let Some((id, p)) = &mut now else { continue };
                     match other {
                         Do::Play => p.play(),
                         Do::Pause => p.pause(),
                         Do::Volume(v) => p.set_volume(v),
                         Do::Rate(r) => p.set_rate(r),
+                        Do::Step => p.step(),
+                        Do::Sound(n) => p.choose_sound(n),
+                        Do::Loop(part) => round = part,
+                        Do::Turn(by) => p.turn(by),
+                        Do::Photo => {
+                            let photo = p.photo().map(|(w, h, bgra)| Pixels { w, h, bgra });
+                            say(*id, Said::Photo(photo));
+                        }
                         _ => {}
                     }
                     busy_until = Instant::now() + SETTLE;
@@ -124,6 +153,16 @@ pub fn run(asked: &flume::Receiver<Do>, say: &dyn Fn(u64, Said) -> bool) {
         if let Some(to) = seek {
             p.seek(to);
             busy_until = Instant::now() + SETTLE;
+        }
+        if let Some((from, to)) = round
+            && playing
+            && seek.is_none()
+        {
+            let at = p.position();
+            // Well past its end somebody jumped there: the part is left alone until they are back.
+            if at >= to && at < to + 1. {
+                p.seek(from);
+            }
         }
         let mut alive = true;
         for e in p.events() {

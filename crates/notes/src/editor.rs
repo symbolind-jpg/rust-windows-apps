@@ -695,10 +695,10 @@ impl Editor {
             })
         };
         let rows = [
-            row("m-cut", Icon::Cut, "Taie", "Ctrl+X", some, Self::cut, cx),
-            row("m-copy", Icon::Copy, "Copiază", "Ctrl+C", some, |t, cx| t.copy(cx), cx),
-            row("m-paste", Icon::Paste, "Lipește", "Ctrl+V", true, Self::paste, cx),
-            row("m-all", Icon::Check, "Alege tot", "Ctrl+A", true, Self::all, cx),
+            row("m-cut", Icon::Cut, comun::t("Taie"), "Ctrl+X", some, Self::cut, cx),
+            row("m-copy", Icon::Copy, comun::t("Copiază"), "Ctrl+C", some, |t, cx| t.copy(cx), cx),
+            row("m-paste", Icon::Paste, comun::t("Lipește"), "Ctrl+V", true, Self::paste, cx),
+            row("m-all", Icon::Check, comun::t("Alege tot"), "Ctrl+A", true, Self::all, cx),
         ];
         let panel = div().id("menu").w(px(220.)).p(theme::s_4()).rounded(theme::r_12()).bg(theme::overlay()).shadow(theme::elev_float()).occlude().children(rows).on_mouse_down_out(cx.listener(|this, _, _, cx| {
             this.menu = None;
@@ -790,7 +790,7 @@ impl Render for Editor {
         div()
             .id("editor")
             .role(gpui::Role::MultilineTextInput)
-            .aria_label("Textul")
+            .aria_label(comun::t("Textul"))
             .when(arke_ui::a11y::active(), |d| d.aria_value(self.doc.text().chars().take(20_000).collect::<String>()))
             .size_full()
             .relative()

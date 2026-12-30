@@ -1,0 +1,146 @@
+Fac arhiva „{}”
+Making “{}”
+
+{} %
+{}%
+
+Meniul de pe desktop e pornit
+The desktop menu is on
+
+Clic dreapta pe desktop îl deschide. Cu Shift apare cel din Windows.
+Right-click the desktop to open it. Hold Shift to get the Windows one.
+
+Meniul de pe desktop e oprit
+The desktop menu is off
+
+Clic dreapta pe desktop deschide meniul din Windows.
+Right-clicking the desktop opens the Windows menu.
+
+Deschide cu
+Open with
+
+Pornește ca administrator
+Run as administrator
+
+Arată în Arke
+Show in Arke
+
+Redenumește
+Rename
+
+Fă o comandă rapidă
+Create shortcut
+
+Fă o arhivă zip
+Compress to zip
+
+Mută la coșul de gunoi
+Move to Recycle Bin
+
+Proprietăți
+Properties
+
+Meniul Windows
+Windows menu
+
+Nou
+New
+
+Anulează ultima schimbare
+Undo last change
+
+Aranjare
+View
+
+Sortează după
+Sort by
+
+Reîmprospătează
+Refresh
+
+Deschide în Arke
+Open in Arke
+
+Terminal aici
+Terminal here
+
+Captură de ecran
+Capture the screen
+
+Setări ecran
+Screen settings
+
+Fișier text
+Text file
+
+Pictograme mari
+Large icons
+
+Pictograme medii
+Medium icons
+
+Pictograme mici
+Small icons
+
+Se aranjează singure
+Arrange automatically
+
+Aliniate la grilă
+Align to grid
+
+Arată pictogramele
+Show icons
+
+Tip
+Type
+
+Data schimbării
+Date modified
+
+Caut programele…
+Looking for programs…
+
+Alt program…
+Another program…
+
+{} fișiere
+{} files
+
+„{}” nu s-a deschis
+“{}” did not open
+
+Nu am putut copia
+Could not copy
+
+Nu am putut lipi
+Could not paste
+
+Nu am putut face fișierul
+Could not create the file
+
+„{}” nu poate fi redenumit
+“{}” cannot be renamed
+
+Nu am putut face comanda rapidă
+Could not create the shortcut
+
+„{}” nu a ajuns la coș
+“{}” did not reach the Recycle Bin
+
+Nu am putut face arhiva
+Could not make the zip
+
+Nu a mers
+It did not work
+
+{} - comandă rapidă
+{} - Shortcut
+
+Fișier text nou
+New text file
+
+Arhivă
+Archive
+
+Meniul de pe desktop
+The menu on the desktop

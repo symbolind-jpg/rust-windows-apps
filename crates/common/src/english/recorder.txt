@@ -1,0 +1,115 @@
+Nume
+Name
+
+Nu pot scrie în folderul de înregistrări.
+Can't write in the recordings folder.
+
+Oprește întâi înregistrarea.
+Stop recording first.
+
+Nu am putut schimba numele.
+Couldn't change the name.
+
+Mutată în Coșul de reciclare
+Moved to the Recycle Bin
+
+Nu am putut-o șterge.
+Couldn't delete it.
+
+Schimbă numele
+Rename
+
+Arată în folder
+Show in folder
+
+Șterge
+Delete
+
+Pauză
+Pause
+
+Ascultă
+Play
+
+Continuă
+Resume
+
+Oprește înregistrarea
+Stop recording
+
+Înregistrează
+Record
+
+Gata
+Done
+
+Te ascult
+Listening
+
+Nicio înregistrare
+No recordings
+
+Se salvează singură când apeși Gata.
+It is saved when you press Done.
+
+Apasă butonul roșu și vorbește.
+Press the red button and speak.
+
+Nu aud niciun microfon. Verifică dacă e băgat și dacă aplicațiile au voie la el.
+No microphone found. Check that it is plugged in and that apps are allowed to use it.
+
+Nu pot reda fișierul ăsta.
+This file can't be played.
+
+Microfonul nu răspunde la pauză.
+The microphone doesn't respond to pause.
+
+Înregistrarea nu s-a putut încheia cum trebuie.
+The recording couldn't be finished properly.
+
+ian.
+Jan
+
+feb.
+Feb
+
+mar.
+Mar
+
+apr.
+Apr
+
+iun.
+Jun
+
+iul.
+Jul
+
+aug.
+Aug
+
+sept.
+Sep
+
+oct.
+Oct
+
+nov.
+Nov
+
+dec.
+Dec
+
+Înregistrări
+Recordings
+
+Azi, {}
+Today, {}
+
+Ieri, {}
+Yesterday, {}
+
+Înregistrare {}
+Recording {}
+
+

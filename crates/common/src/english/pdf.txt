@@ -1,0 +1,392 @@
+Culoare
+Color
+
+Alege text (V)
+Select text (V)
+
+Evidențiază (H)
+Highlight (H)
+
+Subliniază (U)
+Underline (U)
+
+Taie cu o linie
+Strike through
+
+Desenează (P)
+Draw (P)
+
+Scrie pe pagină (T)
+Write on the page (T)
+
+Pune o notă (N)
+Add a note (N)
+
+Semnează
+Sign
+
+Pune o poză
+Add a picture
+
+Șterge ce ai pus
+Erase what you added
+
+Mai mic
+Smaller
+
+Mai mare
+Larger
+
+Înapoi (Ctrl+Z)
+Undo (Ctrl+Z)
+
+Refă (Ctrl+Y)
+Redo (Ctrl+Y)
+
+Nu e
+Not found
+
+Caut…
+Searching…
+
+Cel dinainte (Shift+Enter)
+Previous (Shift+Enter)
+
+Următorul (Enter)
+Next (Enter)
+
+Închide căutarea
+Close search
+
+Schimbă textul
+Edit the text
+
+Șterge (Delete)
+Delete (Delete)
+
+Copiază (Ctrl+C)
+Copy (Ctrl+C)
+
+Evidențiază
+Highlight
+
+Subliniază
+Underline
+
+Nu pot citi fișierul ăsta: nu e PDF sau e stricat.
+This file can't be read: it isn't a PDF, or it is damaged.
+
+Parola nu e bună. Mai încearcă.
+That password isn't right. Try again.
+
+PDF-ul ăsta are parolă.
+This PDF has a password.
+
+Trage aici un PDF.
+Drop a PDF here.
+
+Alege un PDF
+Choose a PDF
+
+Deschise de curând
+Recent
+
+Caută în PDF
+Search in PDF
+
+Parola
+Password
+
+Paginile
+Pages
+
+Cuprinsul
+Contents
+
+Mergi la o pagină (Ctrl+G)
+Go to a page (Ctrl+G)
+
+Mai mic (Ctrl+-)
+Smaller (Ctrl+-)
+
+Pe toată lățimea (Ctrl+0)
+Fit width (Ctrl+0)
+
+Mai mare (Ctrl++)
+Larger (Ctrl++)
+
+Pagina întreagă
+Whole page
+
+Caută (Ctrl+F)
+Search (Ctrl+F)
+
+Printează (Ctrl+P)
+Print (Ctrl+P)
+
+Salvează (Ctrl+S)
+Save (Ctrl+S)
+
+Deschide (Ctrl+O)
+Open (Ctrl+O)
+
+Mai multe
+More
+
+Numele tău
+Your name
+
+Pagina {}
+Page {}
+
+Întoarce la stânga
+Turn left
+
+Întoarce la dreapta
+Turn right
+
+Adaugă pagini din alt PDF sau poze
+Add pages from another PDF or pictures
+
+Scoate paginile alese într-un PDF nou
+Take the selected pages out into a new PDF
+
+Șterge paginile alese
+Delete the selected pages
+
+ - pagini
+ - pages
+
+Copiază
+Copy
+
+Caută
+Search
+
+Printează
+Print
+
+Salvează cu alt nume
+Save as
+
+Fă-l mai mic, pentru e-mail
+Make it smaller, for e-mail
+
+ - mic
+ - small
+
+Adaugă pagini sau poze
+Add pages or pictures
+
+Scoate paginile într-un PDF nou
+Take pages out into a new PDF
+
+Pe tot ecranul
+Full screen
+
+Despre fișier
+About this file
+
+Nu salva
+Don't save
+
+Salvează
+Save
+
+Salvezi ce ai schimbat?
+Save your changes?
+
+Dacă nu salvezi, se pierde ce ai pus pe PDF.
+If you don't save, what you added to the PDF is lost.
+
+Apasă pe pagină, unde vrei semnătura.
+Click on the page where you want the signature.
+
+Desenează
+Draw
+
+Scrie numele
+Type your name
+
+Semnează aici cu mouse-ul
+Sign here with the mouse
+
+Ia-o de la capăt
+Start over
+
+Pune-o pe pagină
+Put it on the page
+
+Semnătura ta
+Your signature
+
+Se ține minte pe calculatorul ăsta. E semnătura desenată, nu una electronică cu certificat.
+It is kept on this computer. This is a drawn signature, not an electronic one with a certificate.
+
+Renunță
+Cancel
+
+Încă printez. Așteaptă puțin.
+Still printing. Give it a moment.
+
+Scrie paginile așa: 1-3, 7
+Write the pages like this: 1-3, 7
+
+Am trimis la imprimantă.
+Sent to the printer.
+
+Printez {} din {}…
+Printing {} of {}…
+
+Am oprit printarea.
+Printing stopped.
+
+N-am putut printa. Vezi dacă imprimanta e pornită.
+Couldn't print. Check that the printer is on.
+
+Nu e nicio imprimantă pe calculatorul ăsta.
+There is no printer on this computer.
+
+Bine
+OK
+
+Imprimanta
+Printer
+
+Toate
+All
+
+Pagina asta
+This page
+
+Alese
+Some
+
+Mai puține
+Fewer
+
+Câte bucăți
+Copies
+
+Pe ambele fețe
+Both sides
+
+Color
+Color
+
+Titlu
+Title
+
+Autor
+Author
+
+Făcut cu
+Made with
+
+Pagini
+Pages
+
+Mărimea paginii
+Page size
+
+Fișier
+File
+
+Unde
+Location
+
+Parolă
+Password
+
+Da
+Yes
+
+Semnat electronic
+Signed electronically
+
+Da. Dacă îl schimbi, semnătura nu mai e valabilă.
+Yes. If you change the file, the signature is no longer valid.
+
+Copiază locul
+Copy the location
+
+Copiat.
+Copied.
+
+PDF-ul ăsta se poate doar citi, nu și modifica.
+This PDF can only be read, not changed.
+
+O clipă, încă citesc fișierul.
+One moment, the file is still being read.
+
+PDF-ul e semnat electronic. Dacă îl schimbi, semnătura aia nu mai e valabilă.
+This PDF is signed electronically. If you change it, that signature is no longer valid.
+
+Apasă pe pagină, unde vrei poza.
+Click on the page where you want the picture.
+
+Nu pot citi poza asta.
+This picture can't be read.
+
+Scrie nota, apoi Enter
+Write the note, then press Enter
+
+Un PDF are nevoie de cel puțin o pagină.
+A PDF needs at least one page.
+
+Am scos pagina. Ctrl+Z o aduce înapoi.
+Page removed. Ctrl+Z brings it back.
+
+Adaugă
+Add
+
+Adaug paginile…
+Adding pages…
+
+Nu pot adăuga „{}”: nu e PDF sau poză, ori are parolă.
+Can't add “{}”: it isn't a PDF or a picture, or it has a password.
+
+Am adăugat o pagină.
+Added one page.
+
+Am adăugat {} pagini.
+Added {} pages.
+
+Salvez…
+Saving…
+
+Fișierul s-a schimbat între timp. Salvează-l cu alt nume.
+The file changed in the meantime. Save it under another name.
+
+Salvat.
+Saved.
+
+Am salvat „{}”, {} MB.
+Saved “{}”, {} MB.
+
+PDF-ul ăsta nu se poate face mai mic.
+This PDF can't be made any smaller.
+
+N-am putut salva. Fișierul e deschis în alt program sau folderul nu mă lasă.
+Couldn't save. The file is open in another program, or the folder doesn't allow it.
+
+N-am putut pune modificarea pe PDF-ul ăsta.
+Couldn't put this change on the PDF.
+
+Textul e copiat.
+Text copied.
+
+Printează într-un fișier
+Print to a file
+
+ - printat
+ - printed
+
+Alege alt nume: ăsta e fișierul deschis.
+Choose another name: this is the file that is open.
+
+PDF-uri și poze
+PDFs and pictures
+
+Poze
+Pictures

@@ -1,0 +1,121 @@
+În folderul ăsta nu sunt poze.
+There are no pictures in this folder.
+
+Am salvat rotirea.
+The rotation is saved.
+
+Nu pot scrie în folderul ăsta, deci n-am salvat.
+Can't write in this folder, so nothing was saved.
+
+Am mutat poza în Coș.
+The picture is in the Recycle Bin.
+
+Poza a rămas la locul ei.
+The picture stayed where it was.
+
+Am copiat poza.
+Picture copied.
+
+N-am putut copia poza.
+Couldn't copy the picture.
+
+Rotește (R)
+Rotate (R)
+
+Copiază (Ctrl+C)
+Copy (Ctrl+C)
+
+Informații (I)
+Info (I)
+
+Informații
+Info
+
+Pe tot ecranul (F)
+Full screen (F)
+
+Mută în Coș (Delete)
+Move to Recycle Bin (Delete)
+
+Poza următoare
+Next picture
+
+Poza dinainte
+Previous picture
+
+Poza asta nu se deschide
+This picture can't be opened
+
+Fișierul e stricat sau e de un fel pe care Windows nu-l știe.
+The file is damaged or of a kind Windows doesn't know.
+
+Deschide cu alt program
+Open with another program
+
+Nicio poză deschisă
+No picture open
+
+Trage una aici sau alege-o.
+Drop one here or choose it.
+
+Alege o poză
+Choose a picture
+
+Nume
+Name
+
+Mărime
+Size
+
+Cât ocupă
+File size
+
+Făcută
+Taken
+
+Modificată
+Changed
+
+Cu
+Camera
+
+Folder
+Folder
+
+Arată în folder
+Show in folder
+
+Las-o
+Keep it
+
+Mută în Coș
+Move to Recycle Bin
+
+O poți lua înapoi din Coș.
+You can take it back from there.
+
+Salvează rotirea
+Save the rotation
+
+Salvează o copie rotită
+Save a rotated copy
+
+{} (rotită).png
+{} (rotated).png
+
+{} (rotită {}).png
+{} (rotated {}).png
+
+Am salvat o copie: {}
+Saved a copy: {}
+
+{} din {}
+{} of {}
+
+{} × {} ({} megapixeli)
+{} × {} ({} megapixels)
+
+Muți „{}” în Coș?
+Move “{}” to the Recycle Bin?
+
+

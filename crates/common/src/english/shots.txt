@@ -1,0 +1,202 @@
+Pauză
+Pause
+
+Continuă
+Resume
+
+Gata
+Done
+
+Nu am putut filma partea asta de ecran.
+Couldn't film this part of the screen.
+
+Filmul e copiat. Ctrl+V
+The film is copied. Ctrl+V
+
+Arată
+Show
+
+Deschide
+Open
+
+Creion
+Pencil
+
+Marker
+Marker
+
+Săgeată
+Arrow
+
+Cadru
+Frame
+
+Text
+Text
+
+Ascunde
+Hide
+
+Decupează
+Crop
+
+Scrie textul, apoi Enter
+Write the text, then press Enter
+
+Nu am putut pune desenul pe imagine.
+Couldn't put the drawing on the picture.
+
+Nu am putut salva în folderul acela.
+Couldn't save in that folder.
+
+Copiat. Apasă Ctrl+V unde vrei.
+Copied. Press Ctrl+V where you want it.
+
+Alt program ține ocupată copierea. Mai încearcă.
+Another program is busy copying. Try again.
+
+Fișierul ăsta nu e o imagine pe care o știu.
+This file isn't a picture that can be opened.
+
+Nu ai nicio imagine copiată.
+No picture is copied.
+
+Înapoi (Ctrl+Z)
+Undo (Ctrl+Z)
+
+Din nou (Ctrl+Y)
+Redo (Ctrl+Y)
+
+Copiază (Ctrl+C)
+Copy (Ctrl+C)
+
+Copiază textul din imagine (Ctrl+T)
+Copy the text in the picture (Ctrl+T)
+
+Deschide o imagine (Ctrl+O)
+Open a picture (Ctrl+O)
+
+Pagină goală (Ctrl+P)
+Blank page (Ctrl+P)
+
+Captură peste 3 secunde
+Capture in 3 seconds
+
+Captură nouă
+New capture
+
+Salvează
+Save
+
+Trage peste ce vrei să nu se vadă
+Drag over what should not be seen
+
+Trage peste partea pe care o păstrezi
+Drag over the part you keep
+
+Nicio captură încă
+No captures yet
+
+Alege o parte din ecran, desenează pe o pagină goală, sau trage aici o imagine.
+Pick a part of the screen, draw on a blank page, or drop a picture here.
+
+Filmează
+Record video
+
+Peste 3 secunde
+In 3 seconds
+
+Pagină goală
+Blank page
+
+Deschide o imagine
+Open a picture
+
+Rămân
+Stay
+
+Închide fără să salvezi
+Close without saving
+
+Salvezi desenul?
+Save the drawing?
+
+Altfel se pierde când închizi.
+Otherwise it is lost when you close.
+
+Nu văd niciun text aici.
+No text here.
+
+Textul e copiat. Ctrl+V
+Text copied. Ctrl+V
+
+Nu am putut citi textul.
+Couldn't read the text.
+
+Citesc textul…
+Reading the text…
+
+Sunetul din PC
+Sound from the PC
+
+Vocea mea
+My voice
+
+Trage un cadru sau apasă pe o fereastră. Enter: tot ecranul. Esc: renunț.
+Drag a frame or click a window. Enter: the whole screen. Esc: cancel.
+
+Trage peste textul pe care îl vrei copiat.
+Drag over the text you want copied.
+
+Alege ce filmez. Enter: tot ecranul.
+Pick what to film. Enter: the whole screen.
+
+Roșu
+Red
+
+Portocaliu
+Orange
+
+Galben
+Yellow
+
+Verde
+Green
+
+Albastru
+Blue
+
+Negru
+Black
+
+Subțire
+Thin
+
+Mediu
+Medium
+
+Gros
+Thick
+
+Poză
+Picture
+
+Film
+Video
+
+Capturi
+Captures
+
+Film {}
+Video {}
+
+Captură {}
+Capture {}
+
+{} (desenat)
+{} (drawn)
+
+Salvat: {}
+Saved: {}
+
+

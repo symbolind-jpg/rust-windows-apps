@@ -14,6 +14,8 @@ use arke_ui::components::{self, IconButton, Segmented};
 use arke_ui::keynav;
 use arke_ui::motion;
 use arke_ui::theme::{self, UiFont as _};
+use comun::{f, t};
+use comun::menu;
 use gpui::{App, Context, FocusHandle, KeyDownEvent, ObjectFit, RenderImage, SharedString, Window, WindowControlArea, div, img, prelude::*, px, size};
 use smooth_platform::util;
 
@@ -23,6 +25,7 @@ const TITLE: &str = "Camera";
 const ID: &str = "Vizor";
 
 struct Finder {
+    menu: Option<menu::Menu<Self>>,
     focus: FocusHandle,
     eye: Eye,
     picture: Option<Arc<RenderImage>>,
@@ -40,7 +43,7 @@ struct Finder {
 
 /// Where Windows' own camera kept them, if it was ever used.
 fn dir() -> PathBuf {
-    let (old, new) = (comun::disk::pictures().join("Camera Roll"), comun::disk::pictures().join("Cameră"));
+    let (old, new) = (comun::disk::pictures().join("Camera Roll"), comun::disk::ours(&comun::disk::pictures(), "Cameră"));
     if old.is_dir() && !new.is_dir() { old } else { new }
 }
 
@@ -66,7 +69,7 @@ impl Finder {
             }
         })
         .detach();
-        let this = Self { focus: cx.focus_handle(), eye: Eye::start(), picture: None, told: (false, None), films: false, waits: false, until: None, flash: 0, last: None, note: None, note_at: 0 };
+        let this = Self { focus: cx.focus_handle(), eye: Eye::start(), picture: None, told: (false, None), films: false, waits: false, until: None, flash: 0, last: None, note: None, note_at: 0, menu: None };
         this.focus.focus(window, cx);
         this
     }
@@ -99,7 +102,7 @@ impl Finder {
             self.say(e, cx);
         }
         if let Some(f) = made {
-            self.say(if f.extension().is_some_and(|e| e == "mp4") { "Filmul e gata" } else { "Poza e gata" }, cx);
+            self.say(if f.extension().is_some_and(|e| e == "mp4") { t("Filmul e gata") } else { t("Poza e gata") }, cx);
             self.last = Some(f);
         }
         if let Some(t) = self.until {
@@ -142,16 +145,71 @@ impl Finder {
         self.take(cx);
     }
 
+    /// What the round button does now.
+    fn does(&self, films: bool) -> SharedString {
+        if films {
+            t("Oprește filmul").into()
+        } else if self.films {
+            f("Filmează{}", &[&""]).into()
+        } else {
+            t("Fă o poză").into()
+        }
+    }
+
     fn take(&mut self, cx: &mut Context<Self>) {
         let to = dir();
         let (name, ext) = if self.films { ("Film", "mp4") } else { ("Poză", "jpg") };
         let file = comun::disk::free(&to, &format!("{name} {}", comun::day::stamp(util::local_now())), ext);
         if std::fs::create_dir_all(&to).and_then(|()| std::fs::write(&file, [])).is_err() {
-            return self.say("Nu pot scrie în folderul cu poze.", cx);
+            return self.say(t("Nu pot scrie în folderul cu poze."), cx);
         }
         self.eye.ask(if self.films { Do::Film(file) } else { Do::Photo(file) });
         self.flash += usize::from(!self.films);
         cx.notify();
+    }
+
+    /// The menu of the right button.
+    fn items(&self) -> Vec<menu::Item<Self>> {
+        use menu::Item;
+        let n = self.eye.now();
+        let (films, many, at, blind) = (n.films.is_some(), n.cameras.len() > 1, n.at, n.blind.is_some());
+        drop(n);
+        let mut all = vec![
+            Item::new(self.does(films), |this: &mut Self, _, cx| this.press(cx)).icon(Icon::Camera).keys(t("Spațiu")).can(!blind),
+            Item::new(t("După 3 secunde"), |this: &mut Self, _, cx| {
+                this.waits = !this.waits;
+                cx.notify();
+            })
+            .icon(Icon::Clock)
+            .on(self.waits),
+        ];
+        if many {
+            all.push(Item::new(t("Altă cameră"), move |this: &mut Self, _, _| this.eye.ask(Do::Look(at + 1))).icon(Icon::Refresh));
+        }
+        if blind {
+            all.push(Item::new(t("Mai caută"), |this: &mut Self, _, _| this.eye.ask(Do::Look(0))).icon(Icon::Refresh));
+        }
+        all.push(Item::line());
+        if let Some(last) = &self.last {
+            let open = last.clone();
+            all.push(
+                Item::new(t("Deschide ultima"), move |_: &mut Self, _, _| {
+                    util::open(&open.to_string_lossy());
+                })
+                .icon(Icon::Image),
+            );
+            all.extend(menu::file_items(last, |this: &mut Self, text, cx| this.say(text, cx)));
+            all.push(Item::line());
+        }
+        all.push(
+            Item::new(t("Deschide folderul"), |_: &mut Self, _, _| {
+                let d = dir();
+                let _ = std::fs::create_dir_all(&d);
+                util::open(&d.to_string_lossy());
+            })
+            .icon(Icon::Folder),
+        );
+        all
     }
 
     fn key(&mut self, e: &KeyDownEvent, window: &mut Window, cx: &mut Context<Self>) {
@@ -172,10 +230,11 @@ impl Finder {
         let (films, many) = (n.films.map(|t| t.elapsed().as_secs()), n.cameras.len() > 1);
         let (at, blind) = (n.at, n.blind.is_some());
         drop(n);
-        let hint = |t: &'static str| move |_: &mut Window, cx: &mut App| gpui::AnyView::from(cx.new(|_| comun::Hint(t.into())));
+        let hint = |text: &'static str| move |_: &mut Window, cx: &mut App| gpui::AnyView::from(cx.new(|_| comun::Hint(text.into())));
         let mut kinds = Segmented::new().into_div();
-        for (label, on) in [("Poză", false), ("Film", true)] {
-            kinds = kinds.child(components::segment(div().id(label).a11y_toggle(label, self.films == on), self.films == on, theme::text_muted()).h(theme::h_ctl()).px(theme::s_16()).flex().items_center().cursor_pointer().child(label).on_click(cx.listener(move |this, _, _, cx| {
+        // The empty places set them apart from the same words of the program that films the screen.
+        for (label, on) in [(t("Poză").to_owned(), false), (f("Film{}", &[&""]), true)] {
+            kinds = kinds.child(components::segment(div().id(("kind", usize::from(on))).a11y_toggle(label.clone(), self.films == on), self.films == on, theme::text_muted()).h(theme::h_ctl()).px(theme::s_16()).flex().items_center().cursor_pointer().child(label).on_click(cx.listener(move |this, _, _, cx| {
                 if this.eye.now().films.is_none() {
                     this.films = on;
                     cx.notify();
@@ -185,7 +244,7 @@ impl Finder {
         let red = theme::danger();
         let shutter = div()
             .id("shutter")
-            .a11y_button(if films.is_some() { "Oprește filmul" } else if self.films { "Filmează" } else { "Fă o poză" })
+            .a11y_button(self.does(films.is_some()))
             .size(px(60.))
             .flex()
             .flex_none()
@@ -217,16 +276,16 @@ impl Finder {
                     .flex()
                     .justify_end()
                     .gap(theme::s_4())
-                    .child(IconButton::new("waits", Icon::Clock, "După 3 secunde").selected(self.waits).tooltip(hint("După 3 secunde")).on_click(cx.listener(|this, _, _, cx| {
+                    .child(IconButton::new("waits", Icon::Clock, t("După 3 secunde")).selected(self.waits).tooltip(hint(t("După 3 secunde"))).on_click(cx.listener(|this, _, _, cx| {
                         this.waits = !this.waits;
                         cx.notify();
                     })))
-                    .when(many, |d| d.child(IconButton::new("other", Icon::Refresh, "Altă cameră").tooltip(hint("Altă cameră")).on_click(cx.listener(move |this, _, _, _| this.eye.ask(Do::Look(at + 1))))))
-                    .when(blind, |d| d.child(IconButton::new("again", Icon::Refresh, "Mai caută").tooltip(hint("Mai caută")).on_click(cx.listener(|this, _, _, _| this.eye.ask(Do::Look(0))))))
-                    .children(last.map(|f| IconButton::new("last", Icon::Image, "Deschide ultima").tooltip(hint("Deschide ultima")).on_click(move |_, _, _| {
+                    .when(many, |d| d.child(IconButton::new("other", Icon::Refresh, t("Altă cameră")).tooltip(hint(t("Altă cameră"))).on_click(cx.listener(move |this, _, _, _| this.eye.ask(Do::Look(at + 1))))))
+                    .when(blind, |d| d.child(IconButton::new("again", Icon::Refresh, t("Mai caută")).tooltip(hint(t("Mai caută"))).on_click(cx.listener(|this, _, _, _| this.eye.ask(Do::Look(0))))))
+                    .children(last.map(|f| IconButton::new("last", Icon::Image, t("Deschide ultima")).tooltip(hint(t("Deschide ultima"))).on_click(move |_, _, _| {
                         util::open(&f.to_string_lossy());
                     })))
-                    .child(IconButton::new("folder", Icon::Folder, "Toate").tooltip(hint("Toate")).on_click(|_, _, _| {
+                    .child(IconButton::new("folder", Icon::Folder, t("Toate")).tooltip(hint(t("Toate"))).on_click(|_, _, _| {
                         let d = dir();
                         let _ = std::fs::create_dir_all(&d);
                         util::open(&d.to_string_lossy());
@@ -251,7 +310,7 @@ impl Render for Finder {
                 .justify_center()
                 .gap(theme::s_12())
                 .child(gpui::svg().path(Icon::Camera.path()).size(px(40.)).text_color(theme::text_disabled()))
-                .child(div().px(theme::s_24()).text_center().text_color(theme::text_muted()).child(blind.unwrap_or(if looked { "Pornesc camera..." } else { "Caut camera..." })))
+                .child(div().px(theme::s_24()).text_center().text_color(theme::text_muted()).child(blind.unwrap_or(if looked { t("Pornesc camera...") } else { t("Caut camera...") })))
                 .into_any_element(),
         };
         let left = self.until.map(|t| t.saturating_duration_since(Instant::now()).as_secs() + 1);
@@ -266,7 +325,11 @@ impl Render for Finder {
             .text_size(theme::fs_14())
             .text_color(theme::text())
             .bg(theme::frame())
+            .capture_key_down(cx.listener(|this, e: &KeyDownEvent, window, cx| {
+                menu::key(this, |t| &mut t.menu, &e.keystroke.key, window, cx);
+            }))
             .on_key_down(cx.listener(|this, e: &KeyDownEvent, window, cx| this.key(e, window, cx)))
+            .on_mouse_down(menu::BUTTON, menu::opens(cx, |t| &mut t.menu, |this, _, _| this.items()))
             .child(
                 div()
                     .h(theme::h_bar())
@@ -308,6 +371,7 @@ impl Render for Finder {
                     motion::SLIDE,
                 ))
             }))
+            .children(menu::draw(self.menu.as_ref(), |t| &mut t.menu, window, cx))
             .children(chrome::resize_frame(window))
     }
 }

@@ -22,7 +22,7 @@ pub fn options(title: &str, id: &str, size: Size<Pixels>, smallest: Size<Pixels>
 }
 
 /// Closes as the user would, so a program with something unsaved can ask.
-fn ask_to_close(window: &mut Window) {
+pub(crate) fn ask_to_close(window: &mut Window) {
     use raw_window_handle::RawWindowHandle;
     if let Ok(RawWindowHandle::Win32(h)) = raw_window_handle::HasWindowHandle::window_handle(window).map(|h| h.as_raw()) {
         // SAFETY: a message without pointers, to our own window.
@@ -68,16 +68,32 @@ pub fn show_running(title: &str) -> bool {
     }
 }
 
-/// Minimize, maximize and close, as in Arke.
+/// Minimize, maximize and close, as in Arke, and the menu of the title bar.
 pub fn caption_buttons(window: &Window) -> impl IntoElement + use<> {
+    Caption { large: window.is_maximized() }
+}
+
+#[derive(IntoElement)]
+struct Caption {
+    large: bool,
+}
+
+impl RenderOnce for Caption {
+    fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
+        let bar = window.use_keyed_state("title-menu", cx, |window, cx| crate::title::Bar::new(window, cx));
+        buttons(self.large).child(bar)
+    }
+}
+
+fn buttons(large: bool) -> gpui::Div {
     let button = |id: &'static str, icon: Icon, area: WindowControlArea| {
         let close = area == WindowControlArea::Close;
         div()
             .id(id)
             .a11y_button(match area {
-                WindowControlArea::Min => "Ascunde",
-                WindowControlArea::Max => "Mărește",
-                _ => "Închide fereastra",
+                WindowControlArea::Min => crate::t("Ascunde fereastra"),
+                WindowControlArea::Max => crate::t("Mărește"),
+                _ => crate::t("Închide fereastra"),
             })
             .a11y_on_click(move |window, _| match area {
                 WindowControlArea::Min => window.minimize_window(),
@@ -101,7 +117,7 @@ pub fn caption_buttons(window: &Window) -> impl IntoElement + use<> {
         .items_center()
         .gap(theme::s_2())
         .child(button("win-min", Icon::WinMin, WindowControlArea::Min))
-        .child(button("win-max", if window.is_maximized() { Icon::WinRestore } else { Icon::WinMax }, WindowControlArea::Max))
+        .child(button("win-max", if large { Icon::WinRestore } else { Icon::WinMax }, WindowControlArea::Max))
         .child(button("win-close", Icon::WinClose, WindowControlArea::Close))
 }
 

@@ -169,9 +169,9 @@ pub fn file_stem(text: &str) -> String {
     let upper = name.split('.').next().unwrap_or_default().trim().to_uppercase();
     let taken = matches!(upper.as_str(), "CON" | "PRN" | "AUX" | "NUL") || ((upper.starts_with("COM") || upper.starts_with("LPT")) && upper.len() == 4 && upper.ends_with(|c: char| c.is_ascii_digit()));
     if name.is_empty() {
-        "Notiță".into()
+        comun::t("Notiță").into()
     } else if taken {
-        format!("Notiță {name}")
+        comun::f("Notiță {}", &[&name])
     } else {
         name
     }
@@ -272,8 +272,8 @@ mod tests {
     #[test]
     fn a_title_makes_a_name_windows_takes() {
         assert_eq!(file_stem("\n☐ Lapte: 2/3?\nouă"), "Lapte 2 3");
-        assert_eq!(file_stem("   "), "Notiță");
-        assert_eq!(file_stem("con"), "Notiță con");
+        assert_eq!(file_stem("   "), comun::t("Notiță"));
+        assert_eq!(file_stem("con"), comun::f("Notiță {}", &[&"con"]));
         assert_eq!(file_stem("..ceva.."), "ceva");
         assert!(file_stem(&"ș".repeat(300)).chars().count() == 60);
         assert_eq!((title("# A\n\nb"), preview("# A\n\nb")), ("A", "b"));

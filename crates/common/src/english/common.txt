@@ -1,0 +1,56 @@
+Deschide
+Open
+
+Setările calculatorului, pe scurt
+The computer's settings, kept simple
+
+Calendar cu sărbători și anunțuri
+Calendar with holidays and reminders
+
+Camera: poze și filme
+Camera: photos and videos
+
+Alarme, numărătoare și cronometru
+Alarms, timer and stopwatch
+
+Filme și muzică
+Video and music
+
+Film sau muzică
+Video or music
+
+Notițe care se salvează singure
+Notes that save themselves
+
+Citește, semnează și printează PDF-uri
+Reads, signs and prints PDFs
+
+Uită-te la poze
+Look at your pictures
+
+Poză
+Picture
+
+Înregistrează ce spui la microfon
+Records what you say into the microphone
+
+Fotografiază și filmează ecranul, desenează pe imagini
+Captures and films the screen, draws on pictures
+
+Bilețele care stau pe ecran
+Sticky notes that stay on the screen
+
+Terminal: PowerShell, linia de comandă, Git Bash, Linux
+Terminal: PowerShell, command prompt, Git Bash, Linux
+
+Ascunde fereastra
+Minimize
+
+Mărește
+Maximize
+
+Închide fereastra
+Close window
+
+Mărimea dinainte
+Restore

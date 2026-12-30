@@ -83,7 +83,7 @@ fn with_orientation(jpeg: &[u8], o: u16) -> Option<Vec<u8>> {
 fn free_name(path: &Path) -> PathBuf {
     let stem = path.file_stem().map(|s| s.to_string_lossy().into_owned()).unwrap_or_default();
     (1..)
-        .map(|i| path.with_file_name(if i == 1 { format!("{stem} (rotită).png") } else { format!("{stem} (rotită {i}).png") }))
+        .map(|i| path.with_file_name(if i == 1 { comun::f("{} (rotită).png", &[&stem]) } else { comun::f("{} (rotită {}).png", &[&stem, &i]) }))
         .find(|p| !p.exists())
         .unwrap_or_else(|| path.with_extension("rotit.png"))
 }

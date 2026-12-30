@@ -1,0 +1,65 @@
+Poză
+Picture
+
+Film{}
+Video{}
+
+Filmul e gata
+The video is ready
+
+Poza e gata
+The picture is ready
+
+Nu pot scrie în folderul cu poze.
+I can't write in the pictures folder.
+
+Oprește filmul
+Stop the video
+
+Filmează{}
+Record video{}
+
+Fă o poză
+Take a picture
+
+După 3 secunde
+After 3 seconds
+
+Altă cameră
+Switch camera
+
+Mai caută
+Look again
+
+Deschide ultima
+Open the last one
+
+Toate
+All
+
+Pornesc camera...
+Starting the camera...
+
+Caut camera...
+Looking for the camera...
+
+Nu văd nicio cameră legată la calculator.
+I can't see a camera connected to the computer.
+
+Windows nu lasă programele la cameră. Pornește camera din Settings, la Permisiuni.
+Windows does not let programs use the camera. Turn it on in Settings, under Permissions.
+
+Camera nu pornește. Poate o folosește alt program.
+The camera does not start. Another program may be using it.
+
+Poza nu a ieșit. Mai încearcă o dată.
+The picture did not work. Try once more.
+
+Nu pot filma acum.
+I can't record right now.
+
+Filmul nu s-a putut încheia cum trebuie.
+The video could not be finished properly.
+
+Cameră
+Camera

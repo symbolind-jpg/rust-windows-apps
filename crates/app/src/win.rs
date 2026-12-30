@@ -4,6 +4,7 @@
 use std::collections::HashMap;
 use std::path::Path;
 
+use comun::t;
 use smooth_platform::util::{reg_bytes, reg_keys, reg_set_u32, reg_text, reg_u32, text};
 use windows::Win32::Foundation::*;
 use windows::Win32::Graphics::Gdi::*;
@@ -171,11 +172,11 @@ fn shown_name(name: &str, exe: &str) -> String {
     match name {
         "Opera Stable" => return "Opera".into(),
         "utweb" => return "uTorrent Web".into(),
-        "SecurityHealth" => return "Securitate Windows (iconița)".into(),
-        "RtkAudUService" => return "Realtek, sunetul plăcii de bază".into(),
+        "SecurityHealth" => return t("Securitate Windows (iconița)").into(),
+        "RtkAudUService" => return t("Realtek, sunetul plăcii de bază").into(),
         "LGHUB" => return "Logitech G HUB".into(),
         "RazerAppEngine" => return "Razer Synapse".into(),
-        "AMDNoiseSuppression" => return "AMD, curăță zgomotul microfonului".into(),
+        "AMDNoiseSuppression" => return t("AMD, curăță zgomotul microfonului").into(),
         _ => {}
     }
     for (start, shown) in [("MicrosoftEdgeAutoLaunch", "Microsoft Edge"), ("GoogleChromeAutoLaunch", "Google Chrome")] {

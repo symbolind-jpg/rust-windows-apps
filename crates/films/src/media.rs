@@ -11,6 +11,15 @@ use windows::Win32::System::WinRT::ISystemMediaTransportControlsInterop;
 use windows::core::{HSTRING, Result, factory};
 
 pub const VIDEO: &[&str] = &["mp4", "mkv", "mov", "avi", "webm", "m4v", "wmv", "mpg", "mpeg", "ts", "m2ts", "3gp"];
+/// What is chosen from when opening.
+pub const OPENS: &[comun::files::Kind] = &[
+    (
+        "Filme, muzică și liste",
+        &["mp4", "mkv", "mov", "avi", "webm", "m4v", "wmv", "mpg", "mpeg", "ts", "m2ts", "3gp", "mp3", "wav", "flac", "m4a", "aac", "ogg", "opus", "wma", "m3u8", "m3u"],
+    ),
+    ("Filme", VIDEO),
+    ("Muzică", AUDIO),
+];
 pub const AUDIO: &[&str] = &["mp3", "wav", "flac", "m4a", "aac", "ogg", "opus", "wma"];
 
 fn has(path: &Path, list: &[&str]) -> bool {

@@ -14,6 +14,7 @@ use arke_ui::keynav;
 use arke_ui::motion;
 use arke_ui::text_input::{self, InputEvent, TextInput};
 use arke_ui::theme::{self, UiFont as _};
+use comun::menu;
 use gpui::{AnyElement, App, Bounds, Context, Entity, FocusHandle, Focusable as _, KeyDownEvent, MouseButton, MouseDownEvent, SharedString, Window, WindowControlArea, canvas, div, prelude::*, px, size};
 use smooth_platform::util;
 
@@ -35,6 +36,7 @@ struct Take {
 }
 
 struct Recorder {
+    menu: Option<menu::Menu<Self>>,
     focus: FocusHandle,
     sound: Sound,
     now: Now,
@@ -50,7 +52,7 @@ fn dir() -> PathBuf {
     if let Some(d) = std::env::var_os("REPORTOFON_FOLDER") {
         return PathBuf::from(d);
     }
-    let (old, new) = (comun::disk::documents().join("Sound Recordings"), comun::disk::documents().join("Înregistrări"));
+    let (old, new) = (comun::disk::documents().join("Sound Recordings"), comun::disk::ours(&comun::disk::documents(), "Înregistrări"));
     if old.is_dir() && !new.is_dir() { old } else { new }
 }
 
@@ -63,11 +65,12 @@ fn date(local: i64) -> (i64, usize, i64, i64, i64, i64) {
 
 fn said(local: i64, today: i64) -> String {
     let (d, m, y, h, min, _) = date(local);
+    let at = format!("{h:02}:{min:02}");
     match today.div_euclid(86_400) - local.div_euclid(86_400) {
-        0 => format!("Azi, {h:02}:{min:02}"),
-        1 => format!("Ieri, {h:02}:{min:02}"),
-        _ if date(today).2 == y => format!("{d} {}, {h:02}:{min:02}", MONTHS[m - 1]),
-        _ => format!("{d} {} {y}", MONTHS[m - 1]),
+        0 => comun::f("Azi, {}", &[&at]),
+        1 => comun::f("Ieri, {}", &[&at]),
+        _ if date(today).2 == y => format!("{d} {}, {at}", comun::t(MONTHS[m - 1])),
+        _ => format!("{d} {} {y}", comun::t(MONTHS[m - 1])),
     }
 }
 
@@ -102,7 +105,7 @@ fn look(dir: &Path, known: &[Take]) -> Vec<Take> {
 
 impl Recorder {
     fn new(window: &mut Window, cx: &mut Context<Self>) -> Self {
-        let name = cx.new(|cx| TextInput::new("Nume", cx).key_stop());
+        let name = cx.new(|cx| TextInput::new(comun::t("Nume"), cx).key_stop());
         name.update(cx, |n, _| n.set_max_len(120));
         cx.subscribe_in(&name, window, |this, _, e: &InputEvent, window, cx| match e {
             InputEvent::Confirm => this.rename(window, cx),
@@ -156,7 +159,7 @@ impl Recorder {
             }
         })
         .detach();
-        let this = Self { focus: cx.focus_handle(), sound: Sound::start(), now: Now::default(), takes: vec![], naming: None, name, note: None, note_at: 0 };
+        let this = Self { focus: cx.focus_handle(), sound: Sound::start(), now: Now::default(), takes: vec![], naming: None, name, note: None, note_at: 0, menu: None };
         this.focus.focus(window, cx);
         this.refresh(cx);
         this
@@ -206,19 +209,29 @@ impl Recorder {
             return self.sound.ask(Do::Stop);
         }
         let to = dir();
-        let file = free(&to, &format!("Înregistrare {}", comun::day::stamp(util::local_now())), "m4a");
+        let file = free(&to, &comun::f("Înregistrare {}", &[&comun::day::stamp(util::local_now())]), "m4a");
         if std::fs::create_dir_all(&to).and_then(|()| std::fs::write(&file, [])).is_err() {
-            return self.say("Nu pot scrie în folderul de înregistrări.", cx);
+            return self.say(comun::t("Nu pot scrie în folderul de înregistrări."), cx);
         }
         self.sound.ask(Do::Record(file));
     }
 
     fn press(&mut self, path: &Path, cx: &mut Context<Self>) {
         match self.now.busy {
-            Busy::Records => self.say("Oprește întâi înregistrarea.", cx),
+            Busy::Records => self.say(comun::t("Oprește întâi înregistrarea."), cx),
             Busy::Plays if self.now.file == path => self.sound.ask(Do::Hold),
             _ => self.sound.ask(Do::Play(path.to_owned())),
         }
+    }
+
+    fn ask_name(&mut self, path: PathBuf, name: &str, window: &mut Window, cx: &mut Context<Self>) {
+        self.name.update(cx, |n, cx| {
+            n.set_text(name.to_owned(), cx);
+            n.select_all_text(cx);
+        });
+        self.name.focus_handle(cx).focus(window, cx);
+        self.naming = Some(path);
+        cx.notify();
     }
 
     fn rename(&mut self, window: &mut Window, cx: &mut Context<Self>) {
@@ -235,7 +248,7 @@ impl Recorder {
         let ext = old.extension().unwrap_or_default().to_string_lossy().into_owned();
         let to = free(&old.parent().map_or_else(dir, Path::to_owned), &name, &ext);
         if std::fs::rename(&old, &to).is_err() {
-            self.say("Nu am putut schimba numele.", cx);
+            self.say(comun::t("Nu am putut schimba numele."), cx);
         }
         self.refresh(cx);
     }
@@ -256,11 +269,39 @@ impl Recorder {
                 }
             };
             let _ = this.update(cx, |this, cx| {
-                this.say(if ok { "Mutată în Coșul de reciclare" } else { "Nu am putut-o șterge." }, cx);
+                this.say(if ok { comun::t("Mutată în Coșul de reciclare") } else { comun::t("Nu am putut-o șterge.") }, cx);
                 this.refresh(cx);
             });
         })
         .detach();
+    }
+
+    /// The menu of a recording, or of the empty place around them.
+    fn items(&self, of: Option<&Take>) -> Vec<menu::Item<Self>> {
+        use menu::Item;
+        let mut all = vec![];
+        if let Some(take) = of {
+            let runs = self.now.busy == Busy::Plays && self.now.file == take.path && !self.now.held;
+            let (play, own, gone) = (take.path.clone(), take.clone(), take.path.clone());
+            all.push(Item::new(if runs { comun::t("Pauză") } else { comun::t("Ascultă") }, move |this: &mut Self, _, cx| this.press(&play, cx)).icon(if runs { Icon::Pause } else { Icon::PlayBadge }));
+            all.push(Item::new(comun::t("Schimbă numele"), move |this: &mut Self, window, cx| this.ask_name(own.path.clone(), &own.name, window, cx)).icon(Icon::Rename));
+            all.push(Item::line());
+            all.extend(menu::file_items(&take.path, |this: &mut Self, text, cx| this.say(text, cx)));
+            all.push(Item::line());
+            all.push(Item::new(comun::t("Mută în Coș"), move |this: &mut Self, _, cx| this.remove(gone.clone(), cx)).icon(Icon::Trash).danger());
+            all.push(Item::line());
+        }
+        let records = self.now.busy == Busy::Records;
+        all.push(Item::new(if records { comun::t("Oprește înregistrarea") } else { comun::t("Înregistrează") }, |this: &mut Self, _, cx| this.record(cx)).icon(Icon::Volume).keys("Ctrl+R"));
+        all.push(
+            Item::new(comun::t("Deschide folderul"), |_: &mut Self, _, _| {
+                let d = dir();
+                let _ = std::fs::create_dir_all(&d);
+                util::open(&d.to_string_lossy());
+            })
+            .icon(Icon::Folder),
+        );
+        all
     }
 
     fn key(&mut self, e: &KeyDownEvent, window: &mut Window, cx: &mut Context<Self>) {
@@ -283,23 +324,17 @@ impl Recorder {
         let name = t.name.clone();
         let tools = div()
             .flex()
-            .child(IconButton::new(("rename", i), Icon::Rename, "Schimbă numele").tooltip(|_, cx| cx.new(|_| comun::Hint("Schimbă numele".into())).into()).on_click(cx.listener(move |this, _, window, cx| {
-                this.name.update(cx, |n, cx| {
-                    n.set_text(name.clone(), cx);
-                    n.select_all_text(cx);
-                });
-                this.name.focus_handle(cx).focus(window, cx);
-                this.naming = Some(p2.clone());
-                cx.notify();
-            })))
-            .child(IconButton::new(("folder", i), Icon::Folder, "Arată în folder").tooltip(|_, cx| cx.new(|_| comun::Hint("Arată în folder".into())).into()).on_click(move |_, _, _| util::reveal(&p3.to_string_lossy())))
-            .child(IconButton::new(("remove", i), Icon::Trash, "Șterge").tooltip(|_, cx| cx.new(|_| comun::Hint("Șterge".into())).into()).on_click(cx.listener(move |this, _, _, cx| this.remove(p4.clone(), cx))));
+            .child(IconButton::new(("rename", i), Icon::Rename, comun::t("Schimbă numele")).tooltip(|_, cx| cx.new(|_| comun::Hint("Schimbă numele".into())).into()).on_click(cx.listener(move |this, _, window, cx| this.ask_name(p2.clone(), &name, window, cx))))
+            .child(IconButton::new(("folder", i), Icon::Folder, comun::t("Arată în folder")).tooltip(|_, cx| cx.new(|_| comun::Hint("Arată în folder".into())).into()).on_click(move |_, _, _| util::reveal(&p3.to_string_lossy())))
+            .child(IconButton::new(("remove", i), Icon::Trash, comun::t("Șterge")).tooltip(|_, cx| cx.new(|_| comun::Hint("Șterge".into())).into()).on_click(cx.listener(move |this, _, _, cx| this.remove(p4.clone(), cx))));
         #[expect(clippy::cast_possible_truncation, reason = "a part of a line")]
         let part = if self.now.length > 0. { (self.now.at / self.now.length).clamp(0., 1.) as f32 } else { 0. };
         let length = self.now.length;
         let me = cx.entity();
+        let own = t.clone();
         div()
             .id(("take", i))
+            .on_mouse_down(menu::BUTTON, menu::opens(cx, |t| &mut t.menu, move |this, _, _| this.items(Some(&own))))
             .w_full()
             .px(theme::s_12())
             .py(theme::s_8())
@@ -311,7 +346,7 @@ impl Recorder {
                     .flex()
                     .items_center()
                     .gap(theme::s_12())
-                    .child(IconButton::new(("play", i), if runs { Icon::Pause } else { Icon::PlayBadge }, if runs { "Pauză" } else { "Ascultă" }).on_click(cx.listener(move |this, _, _, cx| this.press(&p1, cx))))
+                    .child(IconButton::new(("play", i), if runs { Icon::Pause } else { Icon::PlayBadge }, if runs { comun::t("Pauză") } else { comun::t("Ascultă") }).on_click(cx.listener(move |this, _, _, cx| this.press(&p1, cx))))
                     .child(if naming {
                         div().flex_1().child(components::field(&self.name, window, cx)).into_any_element()
                     } else {
@@ -385,11 +420,11 @@ impl Recorder {
                     .flex()
                     .items_center()
                     .gap(theme::s_16())
-                    .when(records, |d| d.child(div().w(px(96.)).flex().justify_end().child(Button::new("hold", if self.now.held { "Continuă" } else { "Pauză" }).on_click(cx.listener(|this, _, _, _| this.sound.ask(Do::Hold))))))
+                    .when(records, |d| d.child(div().w(px(96.)).flex().justify_end().child(Button::new("hold", if self.now.held { comun::t("Continuă") } else { comun::t("Pauză") }).on_click(cx.listener(|this, _, _, _| this.sound.ask(Do::Hold))))))
                     .child(
                         div()
                             .id("record")
-                            .a11y_button(if records { "Oprește înregistrarea" } else { "Înregistrează" })
+                            .a11y_button(if records { comun::t("Oprește înregistrarea") } else { comun::t("Înregistrează") })
                             .size(px(64.))
                             .flex()
                             .items_center()
@@ -402,7 +437,7 @@ impl Recorder {
                             .child(if records { div().size(px(24.)).rounded(px(6.)).bg(red) } else { div().size(px(48.)).rounded(theme::R_FULL).bg(red) })
                             .on_click(cx.listener(|this, _, _, cx| this.record(cx))),
                     )
-                    .when(records, |d| d.child(div().w(px(96.)).child(Button::new("done", "Gata").variant(ButtonVariant::Primary).on_click(cx.listener(|this, _, _, _| this.sound.ask(Do::Stop)))))),
+                    .when(records, |d| d.child(div().w(px(96.)).child(Button::new("done", comun::t("Gata")).variant(ButtonVariant::Primary).on_click(cx.listener(|this, _, _, _| this.sound.ask(Do::Stop)))))),
             )
     }
 }
@@ -423,8 +458,8 @@ impl Render for Recorder {
                 .items_center()
                 .justify_center()
                 .gap(theme::s_4())
-                .child(theme::type_page_section(div()).child(if making.is_some() { "Te ascult" } else { "Nicio înregistrare" }))
-                .child(div().text_color(theme::text_muted()).child(if making.is_some() { "Se salvează singură când apeși Gata." } else { "Apasă butonul roșu și vorbește." }))
+                .child(theme::type_page_section(div()).child(if making.is_some() { comun::t("Te ascult") } else { comun::t("Nicio înregistrare") }))
+                .child(div().text_color(theme::text_muted()).child(if making.is_some() { comun::t("Se salvează singură când apeși Gata.") } else { comun::t("Apasă butonul roșu și vorbește.") }))
                 .into_any_element()
         } else {
             div().id("takes").flex_1().min_h_0().overflow_y_scroll().p(theme::s_8()).flex().flex_col().gap(theme::s_2()).children(rows).into_any_element()
@@ -441,7 +476,11 @@ impl Render for Recorder {
             .text_size(theme::fs_14())
             .text_color(theme::text())
             .bg(theme::frame())
+            .capture_key_down(cx.listener(|this, e: &KeyDownEvent, window, cx| {
+                menu::key(this, |t| &mut t.menu, &e.keystroke.key, window, cx);
+            }))
             .on_key_down(cx.listener(|this, e: &KeyDownEvent, window, cx| this.key(e, window, cx)))
+            .on_mouse_down(menu::BUTTON, menu::opens(cx, |t| &mut t.menu, |this, _, _| this.items(None)))
             .child(
                 div()
                     .h(theme::h_bar())
@@ -476,6 +515,7 @@ impl Render for Recorder {
                     motion::SLIDE,
                 ))
             }))
+            .children(menu::draw(self.menu.as_ref(), |t| &mut t.menu, window, cx))
             .children(chrome::resize_frame(window))
     }
 }

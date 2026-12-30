@@ -11,7 +11,6 @@ mod keep;
 mod keys;
 mod pick;
 mod screen;
-mod words;
 
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
@@ -25,8 +24,10 @@ use arke_ui::keynav;
 use arke_ui::motion;
 use arke_ui::text_input::{self, InputEvent, TextInput};
 use arke_ui::theme::{self, UiFont as _};
+use comun::files::Ask;
+use comun::menu;
 use gpui::{
-    AnyElement, App, Context, Entity, ExternalPaths, FocusHandle, Focusable as _, Global, KeyDownEvent, MouseButton, MouseMoveEvent, ObjectFit, PathPromptOptions, Point, RenderImage, SharedString, Size, StyledImage as _, Window,
+    AnyElement, App, Context, Entity, ExternalPaths, FocusHandle, Focusable as _, Global, KeyDownEvent, MouseButton, MouseMoveEvent, ObjectFit, Point, RenderImage, SharedString, Size, StyledImage as _, Window,
     WindowControlArea, WindowHandle, canvas, div, img, point, prelude::*, px, size,
 };
 use smooth_platform::{
@@ -59,15 +60,15 @@ enum Tool {
 
 impl Tool {
     const ALL: [Self; 7] = [Self::Pen, Self::Marker, Self::Arrow, Self::Frame, Self::Words, Self::Cover, Self::Crop];
-    const fn name(self) -> &'static str {
+    fn name(self) -> &'static str {
         match self {
-            Self::Pen => "Creion",
-            Self::Marker => "Marker",
-            Self::Arrow => "Săgeată",
-            Self::Frame => "Cadru",
-            Self::Words => "Text",
-            Self::Cover => "Ascunde",
-            Self::Crop => "Taie",
+            Self::Pen => comun::t("Creion"),
+            Self::Marker => comun::t("Marker"),
+            Self::Arrow => comun::t("Săgeată"),
+            Self::Frame => comun::t("Cadru"),
+            Self::Words => comun::t("Text"),
+            Self::Cover => comun::t("Ascunde"),
+            Self::Crop => comun::t("Decupează"),
         }
     }
 }
@@ -85,6 +86,7 @@ struct Page {
 }
 
 struct Editor {
+    menu: Option<menu::Menu<Self>>,
     focus: FocusHandle,
     page: Option<Page>,
     undo: Vec<Page>,
@@ -130,7 +132,7 @@ fn base(pixels: Pixels) -> Option<Arc<Base>> {
 
 impl Editor {
     fn new(window: &mut Window, cx: &mut Context<Self>) -> Self {
-        let words = cx.new(|cx| TextInput::new("Scrie textul, apoi Enter", cx).key_stop());
+        let words = cx.new(|cx| TextInput::new(comun::t("Scrie textul, apoi Enter"), cx).key_stop());
         cx.subscribe_in(&words, window, |this, _, e: &InputEvent, window, cx| match e {
             InputEvent::Confirm => this.write(window, cx),
             InputEvent::Cancel => {
@@ -173,6 +175,7 @@ impl Editor {
             leaving: false,
             note: None,
             note_at: 0,
+            menu: None,
         };
         this.focus.focus(window, cx);
         this
@@ -362,7 +365,7 @@ impl Editor {
         let (send, done) = std::sync::mpsc::channel::<Result<SharedString, SharedString>>();
         let svg = cx.svg_renderer();
         util::thread("finish", move || {
-            let r = draw::together(&page.base.pixels, &page.marks, &svg).map_or_else(|| Err("Nu am putut pune desenul pe imagine.".into()), |p| with(&p));
+            let r = draw::together(&page.base.pixels, &page.marks, &svg).map_or_else(|| Err(comun::t("Nu am putut pune desenul pe imagine.").into()), |p| with(&p));
             let _ = send.send(r);
         });
         cx.spawn_in(window, async move |this, cx| {
@@ -395,33 +398,33 @@ impl Editor {
     fn save(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         // A drawing on a file of yours goes beside it; a capture into its own folder.
         let (dir, name) = match &self.file {
-            Some(f) => (f.parent().map(Path::to_owned), format!("{} (desenat)", f.file_stem().unwrap_or_default().to_string_lossy())),
+            Some(f) => (f.parent().map(Path::to_owned), comun::f("{} (desenat)", &[&f.file_stem().unwrap_or_default().to_string_lossy()])),
             None => (None, keep::new_name()),
         };
         self.finish(window, cx, move |p| match keep::save(p, dir, &name) {
-            Ok(path) => Ok(format!("Salvat: {}", path.file_name().unwrap_or_default().to_string_lossy()).into()),
-            Err(_) => Err("Nu am putut salva în folderul acela.".into()),
+            Ok(path) => Ok(comun::f("Salvat: {}", &[&path.file_name().unwrap_or_default().to_string_lossy()]).into()),
+            Err(_) => Err(comun::t("Nu am putut salva în folderul acela.").into()),
         });
     }
 
     fn copy(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let owner = hwnd(window);
-        self.finish(window, cx, move |p| keep::copy(owner, p).map(|()| "Copiat. Apasă Ctrl+V unde vrei.".into()).map_err(|_| "Alt program ține ocupată copierea. Mai încearcă.".into()));
+        self.finish(window, cx, move |p| keep::copy(owner, p).map(|()| comun::t("Copiat. Apasă Ctrl+V unde vrei.").into()).map_err(|_| comun::t("Alt program ține ocupată copierea. Mai încearcă.").into()));
     }
 
     fn read_words(&self, cx: &mut Context<Self>) {
         let Some(base) = self.page.as_ref().map(|p| Arc::clone(&p.base)) else { return };
         cx.spawn(async move |this, cx| {
-            let read = cx.background_executor().spawn(async move { words::read(&base.pixels) }).await;
+            let read = cx.background_executor().spawn(async move { comun::words::read(&base.pixels) }).await;
             let _ = this.update(cx, |this, cx| this.say(told(read), cx));
         })
         .detach();
     }
 
     fn choose(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        let asked = cx.prompt_for_paths(PathPromptOptions { files: true, directories: false, multiple: false, prompt: Some("Deschide".into()) });
+        let asked = comun::files::open(Ask { title: comun::t("Alege o poză").into(), kinds: &[("Poze", comun::files::PICTURES)], ..Ask::default() }, window, cx);
         cx.spawn_in(window, async move |this, cx| {
-            if let Ok(Ok(Some(paths))) = asked.await
+            if let Some(paths) = asked.await
                 && let Some(p) = paths.into_iter().next()
             {
                 let _ = this.update(cx, |this, cx| this.open(p, cx));
@@ -433,8 +436,38 @@ impl Editor {
     fn open(&mut self, path: PathBuf, cx: &mut Context<Self>) {
         match picture::load(&path.to_string_lossy(), LONGEST) {
             Ok(p) => self.show(p, Some(path), cx),
-            Err(_) => self.say("Fișierul ăsta nu e o imagine pe care o știu.", cx),
+            Err(_) => self.say(comun::t("Fișierul ăsta nu e o imagine pe care o știu."), cx),
         }
+    }
+
+    /// The menu of the right button.
+    fn items(&self) -> Vec<menu::Item<Self>> {
+        use menu::Item;
+        if self.leaving {
+            return vec![];
+        }
+        let new = Item::new(comun::t("Captură nouă"), |_: &mut Self, _, cx| grab_for(Want::Picture, Duration::ZERO, cx)).icon(Icon::Camera).keys("Ctrl+N");
+        let open = Item::new(comun::t("Deschide o imagine"), |this: &mut Self, window, cx| this.choose(window, cx)).icon(Icon::Open).keys("Ctrl+O");
+        let paste = Item::new(comun::t("Lipește imaginea copiată"), |this: &mut Self, window, cx| this.paste(window, cx)).icon(Icon::Paste).keys("Ctrl+V");
+        let blank = Item::new(comun::t("Pagină goală"), |this: &mut Self, _, cx| this.blank(cx)).icon(Icon::Note).keys("Ctrl+P");
+        if self.page.is_none() {
+            return vec![new, open, paste, blank];
+        }
+        let mut all = vec![
+            Item::new(comun::t("Copiază imaginea"), |this: &mut Self, window, cx| this.copy(window, cx)).icon(Icon::Image).keys("Ctrl+C"),
+            Item::new(comun::t("Salvează"), |this: &mut Self, window, cx| this.save(window, cx)).icon(Icon::Save).keys("Ctrl+S"),
+            Item::new(comun::t("Copiază textul din imagine"), |this: &mut Self, _, cx| this.read_words(cx)).icon(Icon::Font).keys("Ctrl+T"),
+            Item::line(),
+            Item::new(comun::t("Înapoi un pas"), |this: &mut Self, _, cx| this.back(cx)).icon(Icon::Undo).keys("Ctrl+Z").can(!self.undo.is_empty()),
+            Item::new(comun::t("Înainte un pas"), |this: &mut Self, _, cx| this.again(cx)).icon(Icon::Redo).keys("Ctrl+Y").can(!self.redo.is_empty()),
+            Item::line(),
+        ];
+        if let Some(file) = &self.file {
+            all.extend(menu::file_items(file, |this: &mut Self, text, cx| this.say(text, cx)));
+            all.push(Item::line());
+        }
+        all.extend([new, open, paste, blank]);
+        all
     }
 
     fn key(&mut self, e: &KeyDownEvent, window: &mut Window, cx: &mut Context<Self>) {
@@ -488,7 +521,7 @@ impl Editor {
                 }
             }
             Some(Clip::Files(f)) if f.len() == 1 => self.open(PathBuf::from(&f[0]), cx),
-            _ => self.say("Nu ai nicio imagine copiată.", cx),
+            _ => self.say(comun::t("Nu ai nicio imagine copiată."), cx),
         }
     }
 
@@ -522,15 +555,15 @@ impl Editor {
                     .child(div().min_w_0().overflow_hidden().whitespace_nowrap().text_ellipsis().font_weight(theme::FW_STRONG).child(title)),
             )
             .when(there, |d| {
-                d.child(Self::button("back", Icon::Undo, "Înapoi (Ctrl+Z)", cx, |this, _, cx| this.back(cx)).disabled(self.undo.is_empty()))
-                    .child(Self::button("again", Icon::Redo, "Din nou (Ctrl+Y)", cx, |this, _, cx| this.again(cx)).disabled(self.redo.is_empty()))
-                    .child(Self::button("copy", Icon::Copy, "Copiază (Ctrl+C)", cx, |this, window, cx| this.copy(window, cx)))
-                    .child(Self::button("words", Icon::Font, "Copiază textul din imagine (Ctrl+T)", cx, |this, _, cx| this.read_words(cx)))
-                    .child(Self::button("open", Icon::Folder, "Deschide o imagine (Ctrl+O)", cx, |this, window, cx| this.choose(window, cx)))
-                    .child(Self::button("blank", Icon::PageLine, "Pagină goală (Ctrl+P)", cx, |this, _, cx| this.blank(cx)))
-                    .child(Self::button("later", Icon::Clock, "Captură peste 3 secunde", cx, |_, _, cx| grab_for(Want::Picture, Duration::from_secs(3), cx)))
-                    .child(Button::new("new", "Captură nouă").on_click(cx.listener(|_, _, _, cx| grab_for(Want::Picture, Duration::ZERO, cx))))
-                    .child(Button::new("save", "Salvează").variant(ButtonVariant::Primary).on_click(cx.listener(|this, _, window, cx| this.save(window, cx))))
+                d.child(Self::button("back", Icon::Undo, comun::t("Înapoi (Ctrl+Z)"), cx, |this, _, cx| this.back(cx)).disabled(self.undo.is_empty()))
+                    .child(Self::button("again", Icon::Redo, comun::t("Din nou (Ctrl+Y)"), cx, |this, _, cx| this.again(cx)).disabled(self.redo.is_empty()))
+                    .child(Self::button("copy", Icon::Copy, comun::t("Copiază (Ctrl+C)"), cx, |this, window, cx| this.copy(window, cx)))
+                    .child(Self::button("words", Icon::Font, comun::t("Copiază textul din imagine (Ctrl+T)"), cx, |this, _, cx| this.read_words(cx)))
+                    .child(Self::button("open", Icon::Folder, comun::t("Deschide o imagine (Ctrl+O)"), cx, |this, window, cx| this.choose(window, cx)))
+                    .child(Self::button("blank", Icon::PageLine, comun::t("Pagină goală (Ctrl+P)"), cx, |this, _, cx| this.blank(cx)))
+                    .child(Self::button("later", Icon::Clock, comun::t("Captură peste 3 secunde"), cx, |_, _, cx| grab_for(Want::Picture, Duration::from_secs(3), cx)))
+                    .child(Button::new("new", comun::t("Captură nouă")).on_click(cx.listener(|_, _, _, cx| grab_for(Want::Picture, Duration::ZERO, cx))))
+                    .child(Button::new("save", comun::t("Salvează")).variant(ButtonVariant::Primary).on_click(cx.listener(|this, _, window, cx| this.save(window, cx))))
                     .child(div().flex_none().w_px().h(theme::s_16()).mx(theme::s_8()).bg(theme::line()))
             })
             .child(comun::caption_buttons(window))
@@ -557,7 +590,7 @@ impl Editor {
             let on = self.color == c;
             div()
                 .id(name)
-                .a11y_toggle(name, on)
+                .a11y_toggle(comun::t(name), on)
                 .size(px(26.))
                 .flex()
                 .items_center()
@@ -576,7 +609,7 @@ impl Editor {
             let on = self.width == i;
             div()
                 .id(WIDTHS[i].1)
-                .a11y_toggle(WIDTHS[i].1, on)
+                .a11y_toggle(comun::t(WIDTHS[i].1), on)
                 .size(px(30.))
                 .flex()
                 .items_center()
@@ -593,8 +626,8 @@ impl Editor {
         });
         let plain = matches!(self.tool, Tool::Cover | Tool::Crop);
         let hint = match self.tool {
-            Tool::Cover => "Trage peste ce vrei să nu se vadă",
-            Tool::Crop => "Trage peste partea pe care o păstrezi",
+            Tool::Cover => comun::t("Trage peste ce vrei să nu se vadă"),
+            Tool::Crop => comun::t("Trage peste partea pe care o păstrezi"),
             _ => "",
         };
         div()
@@ -629,18 +662,18 @@ impl Editor {
                 .items_center()
                 .justify_center()
                 .gap(theme::s_4())
-                .child(theme::type_page_section(div()).child("Nicio captură încă"))
-                .child(div().text_color(theme::text_muted()).child("Alege o parte din ecran, desenează pe o pagină goală, sau trage aici o imagine."))
+                .child(theme::type_page_section(div()).child(comun::t("Nicio captură încă")))
+                .child(div().text_color(theme::text_muted()).child(comun::t("Alege o parte din ecran, desenează pe o pagină goală, sau trage aici o imagine.")))
                 .child(
                     div()
                         .pt(theme::s_12())
                         .flex()
                         .gap(theme::s_8())
-                        .child(Button::new("first", "Captură nouă").variant(ButtonVariant::Primary).on_click(cx.listener(|_, _, _, cx| grab_for(Want::Picture, Duration::ZERO, cx))))
-                        .child(Button::new("film", "Filmează").on_click(cx.listener(|_, _, _, cx| grab_for(Want::Film, Duration::ZERO, cx))))
-                        .child(Button::new("later", "Peste 3 secunde").on_click(cx.listener(|_, _, _, cx| grab_for(Want::Picture, Duration::from_secs(3), cx))))
-                        .child(Button::new("blank", "Pagină goală").on_click(cx.listener(|this, _, _, cx| this.blank(cx))))
-                        .child(Button::new("choose", "Deschide o imagine").on_click(cx.listener(|this, _, window, cx| this.choose(window, cx)))),
+                        .child(Button::new("first", comun::t("Captură nouă")).variant(ButtonVariant::Primary).on_click(cx.listener(|_, _, _, cx| grab_for(Want::Picture, Duration::ZERO, cx))))
+                        .child(Button::new("film", comun::t("Filmează")).on_click(cx.listener(|_, _, _, cx| grab_for(Want::Film, Duration::ZERO, cx))))
+                        .child(Button::new("later", comun::t("Peste 3 secunde")).on_click(cx.listener(|_, _, _, cx| grab_for(Want::Picture, Duration::from_secs(3), cx))))
+                        .child(Button::new("blank", comun::t("Pagină goală")).on_click(cx.listener(|this, _, _, cx| this.blank(cx))))
+                        .child(Button::new("choose", comun::t("Deschide o imagine")).on_click(cx.listener(|this, _, window, cx| this.choose(window, cx)))),
                 )
                 .into_any_element();
         };
@@ -719,17 +752,17 @@ impl Editor {
 
     fn question(&self, cx: &mut Context<Self>) -> Option<AnyElement> {
         self.leaving.then(|| {
-            let cancel = Button::new("stay", "Rămân").key_stop().on_click(cx.listener(|this, _, window, cx| {
+            let cancel = Button::new("stay", comun::t("Rămân")).key_stop().on_click(cx.listener(|this, _, window, cx| {
                 this.leaving = false;
                 this.focus.focus(window, cx);
                 cx.notify();
             }));
-            let leave = Button::new("leave", "Închide fără să salvezi").key_stop().on_click(cx.listener(|_, _, window, _| window.remove_window()));
-            let ok = Button::new("keep", "Salvează").key_stop().on_click(cx.listener(|this, _, window, cx| this.save(window, cx)));
+            let leave = Button::new("leave", comun::t("Închide fără să salvezi")).key_stop().on_click(cx.listener(|_, _, window, _| window.remove_window()));
+            let ok = Button::new("keep", comun::t("Salvează")).key_stop().on_click(cx.listener(|this, _, window, cx| this.save(window, cx)));
             let e = cx.entity();
-            Dialog::new("ask", "Salvezi desenul?")
+            Dialog::new("ask", comun::t("Salvezi desenul?"))
                 .alert(true)
-                .message("Altfel se pierde când închizi.")
+                .message(comun::t("Altfel se pierde când închizi."))
                 .on_dismiss(move |_, _, cx| {
                     e.update(cx, |this, cx| {
                         this.leaving = false;
@@ -769,7 +802,11 @@ impl Render for Editor {
             .text_size(theme::fs_14())
             .text_color(theme::text())
             .bg(theme::frame())
+            .capture_key_down(cx.listener(|this, e: &KeyDownEvent, window, cx| {
+                menu::key(this, |t| &mut t.menu, &e.keystroke.key, window, cx);
+            }))
             .on_key_down(cx.listener(|this, e: &KeyDownEvent, window, cx| this.key(e, window, cx)))
+            .on_mouse_down(menu::BUTTON, menu::opens(cx, |t| &mut t.menu, |this, _, _| this.items()))
             .on_drop(cx.listener(|this, paths: &ExternalPaths, _, cx| {
                 if let Some(p) = paths.paths().first() {
                     this.open(p.clone(), cx);
@@ -815,6 +852,7 @@ impl Render for Editor {
                 ))
             }))
             .children(self.question(cx))
+            .children(menu::draw(self.menu.as_ref(), |t| &mut t.menu, window, cx))
             .children(chrome::resize_frame(window))
     }
 }
@@ -884,7 +922,7 @@ fn chosen(c: Option<Chosen>, cx: &mut App) {
         window.activate_window();
         e.focus.focus(window, cx);
         if copied {
-            e.say("Copiat. Apasă Ctrl+V unde vrei.", cx);
+            e.say(comun::t("Copiat. Apasă Ctrl+V unde vrei."), cx);
         }
     };
     let editor = known.or_else(|| open_editor(cx));
@@ -896,19 +934,19 @@ fn chosen(c: Option<Chosen>, cx: &mut App) {
 /// What became of the words in a picture.
 fn told(read: windows::core::Result<String>) -> &'static str {
     match read {
-        Ok(t) if t.trim().is_empty() => "Nu văd niciun text aici.",
-        Ok(t) if keep::copy_words(&t) => "Textul e copiat. Ctrl+V",
-        Ok(_) => "Alt program ține ocupată copierea. Mai încearcă.",
-        Err(_) => "Nu am putut citi textul.",
+        Ok(t) if t.trim().is_empty() => comun::t("Nu văd niciun text aici."),
+        Ok(t) if keep::copy_words(&t) => comun::t("Textul e copiat. Ctrl+V"),
+        Ok(_) => comun::t("Alt program ține ocupată copierea. Mai încearcă."),
+        Err(_) => comun::t("Nu am putut citi textul."),
     }
 }
 
 fn copy_words(c: Chosen, cx: &mut App) {
     let on_screen = Area { l: c.area.l + c.on.l, t: c.area.t + c.on.t, r: c.area.r + c.on.l, b: c.area.b + c.on.t };
     // At once: it also keeps the program open once the choosing is over.
-    bar::say("Citesc textul…", on_screen, c.on, c.monitor, cx);
+    bar::say(comun::t("Citesc textul…"), on_screen, c.on, c.monitor, cx);
     cx.spawn(async move |cx| {
-        let read = cx.background_executor().spawn(async move { words::read(&c.pixels) }).await;
+        let read = cx.background_executor().spawn(async move { comun::words::read(&c.pixels) }).await;
         cx.update(|cx| bar::tell(told(read), cx));
     })
     .detach();

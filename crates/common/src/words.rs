@@ -34,35 +34,50 @@ fn doubled(p: &Pixels) -> Pixels {
     Pixels { w: p.w * 2, h: p.h * 2, bgra }
 }
 
-/// What is written in the picture, line by line; empty when nothing is.
-pub fn read(p: &Pixels) -> Result<String> {
+/// A word and where it is in the picture: left, top, width, height.
+pub type Word = (String, [f32; 4]);
+
+/// The words in the picture, by lines; empty when there are none.
+pub fn lines(p: &Pixels) -> Result<Vec<Vec<Word>>> {
     let most = OcrEngine::MaxImageDimension()?;
     let large = (p.w.max(p.h) * 2 <= most).then(|| doubled(p));
+    let k = if large.is_some() { 0.5 } else { 1. };
     let p = large.as_ref().unwrap_or(p);
     let bytes = CryptographicBuffer::CreateFromByteArray(&p.bgra)?;
     let b = SoftwareBitmap::CreateCopyFromBuffer(&bytes, BitmapPixelFormat::Bgra8, p.w as i32, p.h as i32)?;
-    let lines = reader()?.RecognizeAsync(&b)?.join()?.Lines()?;
-    let lines: Vec<String> = lines.into_iter().filter_map(|l| l.Text().ok()).map(|t| t.to_string()).collect();
-    let ours = lines.iter().any(|l| l.contains(['ă', 'â', 'î', 'ș', 'ț']));
-    Ok(lines.iter().map(|l| if ours { mended(l) } else { l.clone() }).collect::<Vec<_>>().join("\r\n"))
+    let mut out: Vec<Vec<Word>> = vec![];
+    for l in reader()?.RecognizeAsync(&b)?.join()?.Lines()? {
+        let words = l.Words()?.into_iter().filter_map(|w| Some((w.Text().ok()?.to_string(), w.BoundingRect().ok()?)));
+        out.push(words.map(|(t, r)| (t, [r.X * k, r.Y * k, r.Width * k, r.Height * k])).collect());
+    }
+    if out.iter().flatten().any(|w| w.0.contains(['ă', 'â', 'î', 'ș', 'ț'])) {
+        for l in &mut out {
+            for (i, w) in l.iter_mut().enumerate() {
+                w.0 = mended(i, &w.0);
+            }
+        }
+    }
+    Ok(out)
+}
+
+/// What is written in the picture, line by line; empty when nothing is.
+pub fn read(p: &Pixels) -> Result<String> {
+    Ok(lines(p)?.iter().map(|l| l.iter().map(|w| w.0.as_str()).collect::<Vec<_>>().join(" ")).collect::<Vec<_>>().join("\r\n"))
 }
 
 /// The few Romanian words the reader takes for others: a small L looks like a large i, and the
 /// comma under `și` is easily missed. Names that begin with I are left as they are.
-fn mended(line: &str) -> String {
-    let word = |(i, w): (usize, &str)| {
-        let end = w.trim_end_matches(|c: char| !c.is_alphanumeric()).len();
-        let right = match &w[..end] {
-            "si" => "și",
-            "Ia" if i > 0 => "la",
-            "Ie" if i > 0 => "le",
-            "Iei" => "lei",
-            "Iui" => "lui",
-            other => other,
-        };
-        format!("{right}{}", &w[end..])
+fn mended(i: usize, w: &str) -> String {
+    let end = w.trim_end_matches(|c: char| !c.is_alphanumeric()).len();
+    let right = match &w[..end] {
+        "si" => "și",
+        "Ia" if i > 0 => "la",
+        "Ie" if i > 0 => "le",
+        "Iei" => "lei",
+        "Iui" => "lui",
+        other => other,
     };
-    line.split(' ').enumerate().map(word).collect::<Vec<_>>().join(" ")
+    format!("{right}{}", &w[end..])
 }
 
 #[cfg(test)]
@@ -78,6 +93,7 @@ mod tests {
 
     #[test]
     fn small_words_are_mended_and_names_are_not() {
+        let mended = |l: &str| l.split(' ').enumerate().map(|(i, w)| mended(i, w)).collect::<Vec<_>>().join(" ");
         assert_eq!(mended("Ion si Ioana vin Ia 14:30, plată 50 Iei."), "Ion și Ioana vin la 14:30, plată 50 lei.");
         assert_eq!(mended("Ia pastila"), "Ia pastila");
     }

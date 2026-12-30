@@ -1,0 +1,130 @@
+Taie
+Cut
+
+Copiază
+Copy
+
+Lipește
+Paste
+
+Alege tot
+Select all
+
+Textul
+Text
+
+Caută în text
+Search in the text
+
+Caută
+Search
+
+Fișierul e prea mare pentru notițe.
+This file is too large for notes.
+
+Fișierul ăsta nu e text.
+This file isn't text.
+
+Nu găsesc fișierul ăsta.
+This file can't be found.
+
+Scrie ceva…
+Write something…
+
+Nu pot scrie în Documente, deci n-am salvat.
+Can't write in Documents, so nothing was saved.
+
+Notița s-a schimbat și în alt program. Am păstrat amândouă variantele.
+The note was also changed in another program. Both versions were kept.
+
+N-am putut salva notița. Mai încerc când scrii.
+Couldn't save the note. It will be tried again as you write.
+
+N-am putut salva. Poate fișierul e doar de citit sau e deschis în alt program.
+Couldn't save. The file may be read-only or open in another program.
+
+Am salvat.
+Saved.
+
+Notița a rămas la locul ei.
+The note stayed where it was.
+
+Am mutat notița în Coș.
+The note is in the Recycle Bin.
+
+Notițele se salvează singure.
+Notes save themselves.
+
+Salvează
+Save
+
+Notiță nouă (Ctrl+N)
+New note (Ctrl+N)
+
+Listă de bifat (Ctrl+L)
+Checklist (Ctrl+L)
+
+Arată în folder
+Show in folder
+
+Mută în Coș
+Move to Recycle Bin
+
+Notiță nouă
+New note
+
+acum
+now
+
+N-am găsit nimic.
+Nothing found.
+
+Notiță goală
+Empty note
+
+Muți notița în Coș?
+Move the note to the Recycle Bin?
+
+O poți lua înapoi din Coș.
+You can take it back from there.
+
+Las-o
+Keep it
+
+Salvezi ce ai scris?
+Save what you wrote?
+
+Dacă nu salvezi, se pierde ce ai schimbat.
+If you don't save, your changes are lost.
+
+Nu salva
+Don't save
+
+Fișierul s-a schimbat între timp
+The file changed in the meantime
+
+L-a schimbat alt program. Dacă salvezi, rămâne varianta ta.
+Another program changed it. If you save, your version stays.
+
+Renunță
+Cancel
+
+Salvează a mea
+Save mine
+
+Anulează
+Undo
+
+Șterge
+Delete
+
+Notiță
+Note
+
+Notițe
+Notes
+
+Notiță {}
+Note {}
+
+

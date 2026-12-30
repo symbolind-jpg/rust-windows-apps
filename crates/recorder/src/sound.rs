@@ -182,7 +182,7 @@ fn run(asked: &Receiver<Do>, now: &Mutex<Now>) {
                         if file.metadata().is_ok_and(|m| m.len() == 0) {
                             let _ = std::fs::remove_file(&file);
                         }
-                        lock(now).error = Some("Nu aud niciun microfon. Verifică dacă e băgat și dacă aplicațiile au voie la el.");
+                        lock(now).error = Some(comun::t("Nu aud niciun microfon. Verifică dacă e băgat și dacă aplicațiile au voie la el."));
                     }
                 }
             }
@@ -193,7 +193,7 @@ fn run(asked: &Receiver<Do>, now: &Mutex<Now>) {
                         work = Work::Plays(p);
                         begin(now, Busy::Plays, file);
                     }
-                    Err(_) => lock(now).error = Some("Nu pot reda fișierul ăsta."),
+                    Err(_) => lock(now).error = Some(comun::t("Nu pot reda fișierul ăsta.")),
                 }
             }
             Ok(Do::Hold) => {
@@ -207,7 +207,7 @@ fn run(asked: &Receiver<Do>, now: &Mutex<Now>) {
                 };
                 match held {
                     Ok(h) => lock(now).held = h,
-                    Err(_) => lock(now).error = Some("Microfonul nu răspunde la pauză."),
+                    Err(_) => lock(now).error = Some(comun::t("Microfonul nu răspunde la pauză.")),
                 }
             }
             Ok(Do::Seek(to)) => {
@@ -264,7 +264,7 @@ fn end(work: &mut Work, now: &Mutex<Now>) {
             let saved = r.from.StopRecordAsync().and_then(|a| a.join());
             let _ = r.from.Close();
             if saved.is_err() {
-                lock(now).error = Some("Înregistrarea nu s-a putut încheia cum trebuie.");
+                lock(now).error = Some(comun::t("Înregistrarea nu s-a putut încheia cum trebuie."));
             }
             made = 1;
         }
