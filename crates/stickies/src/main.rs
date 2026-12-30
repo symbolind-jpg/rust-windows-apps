@@ -121,6 +121,11 @@ fn new_slip(near: Option<Bounds<Pixels>>, color: usize, cx: &mut App) {
 }
 
 fn show(id: u64, cx: &mut App) {
+    show_as(id, true, cx);
+}
+
+/// `front`: the user asked for it now, so it may take the keys.
+fn show_as(id: u64, front: bool, cx: &mut App) {
     let all = cx.global::<All>();
     if let Some((_, w)) = all.open.iter().find(|o| o.0 == id) {
         let _ = w.clone().update(cx, |_, window, _| window.activate_window());
@@ -128,6 +133,7 @@ fn show(id: u64, cx: &mut App) {
     }
     let Some(s) = all.slips.iter().find(|s| s.id == id).cloned() else { return };
     let mut o = comun::options(TITLE, ID, size(px(260.), px(260.)), size(px(170.), px(120.)), cx);
+    o.focus = front;
     if let Some([x, y, w, h]) = s.place {
         let b = Bounds::new(point(px(x), px(y)), size(px(w.max(170.)), px(h.max(120.))));
         // A screen that was unplugged takes no slip with it.
@@ -157,6 +163,14 @@ fn show_all(cx: &mut App) {
     for id in ids {
         slip(id, cx, |s| s.away = false);
         show(id, cx);
+    }
+}
+
+/// Those left on the screen, where they were.
+fn show_left(cx: &mut App) {
+    let ids: Vec<u64> = cx.global::<All>().slips.iter().filter(|s| !s.away).map(|s| s.id).collect();
+    for id in ids {
+        show_as(id, false, cx);
     }
 }
 
@@ -311,7 +325,19 @@ impl Render for View {
 
 fn main() {
     let me = comun::install::Program { id: ID, title: TITLE, was: &["Bilet - Bilețele", "Bilet"], folder: "Bilet", file: "biletele.exe", about: "Bilețele care stau pe ecran", opens: None };
-    if me.started_for_setup() || comun::one::hand_over(ID, None) {
+    // Windows starts it so when the user signs in.
+    let signed_in = std::env::args_os().nth(1).is_some_and(|a| a == "--pornire");
+    if me.started_for_setup() {
+        return;
+    }
+    if signed_in {
+        // With none left on the screen there is nothing to stay open for.
+        let left = std::fs::read_to_string(file()).ok().and_then(|t| read(&t)).is_some_and(|l| l.iter().any(|s| !s.away));
+        if !left {
+            return;
+        }
+    }
+    if comun::one::hand_over(ID, None) {
         return;
     }
     gpui_platform::application().with_assets(Assets).run(move |cx: &mut App| {
@@ -340,8 +366,12 @@ fn main() {
             }
         })
         .detach();
-        show_all(cx);
-        cx.activate(true);
+        if signed_in {
+            show_left(cx);
+        } else {
+            show_all(cx);
+            cx.activate(true);
+        }
     });
 }
 

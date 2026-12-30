@@ -13,7 +13,7 @@ Each is a single file of about 12 MB, drawn on the GPU. No account, no ads, and 
 | **Notes** | notes and text files | Notepad |
 | **Player** | video and music | Media Player |
 | **PDF** | PDFs | Edge |
-| **Capture** | screenshots and drawing | Snipping Tool, Paint |
+| **Capture** | screenshots, drawing, copying text from the screen, filming it | Snipping Tool, Paint |
 | **Clock** | alarms, timer, stopwatch | Clock |
 | **Recorder** | voice recorder | Sound Recorder |
 | **Terminal** | terminal: PowerShell, cmd, Git Bash, Linux | Windows Terminal |
@@ -29,7 +29,7 @@ powershell -ExecutionPolicy Bypass -File .\install.ps1
 
 It installs for the current user, without administrator rights. The programs are not signed, so Windows may ask whether you trust them. `uninstall.ps1` takes everything out and leaves your files alone. The optional `remove-windows-apps.ps1` backs up and then uninstalls the Windows apps that were replaced; `bring-notes.ps1`, run before it, moves your Sticky Notes into Sticky and unsaved Notepad text into Notes.
 
-**After installing:** `PrtScn` and `Win+Shift+S` let you pick a part of the screen and copy it, ready to paste (open Capture from Start to draw on it), `Win+I` opens our Settings, `Ctrl+Shift+Esc` shows what is running, and right-clicking a folder opens it in our Terminal. Files open with these programs once you choose them in Windows, under Default apps.
+**After installing:** `PrtScn` and `Win+Shift+S` let you pick a part of the screen and copy it, ready to paste (open Capture from Start to draw on it), `Win+Shift+T` copies the text in a part of the screen, `Win+Shift+R` films it and, pressed again, stops, `Win+I` opens our Settings, `Ctrl+Shift+Esc` shows what is running, and right-clicking a folder opens it in our Terminal. Files open with these programs once you choose them in Windows, under Default apps.
 
 **What it does not do:** it does not replace Windows underneath. Updates, antivirus and your password stay with Windows, and our Settings sends you there when needed. Camera is new: photos were tried on one laptop, video has not been tried yet.
 

@@ -1,7 +1,7 @@
 ﻿# Takes out everything install.ps1 put in. Your notes, pictures and other files stay.
 $prog = "$env:LOCALAPPDATA\Programs"; $start = "$env:APPDATA\Microsoft\Windows\Start Menu\Programs"
 Get-CimInstance Win32_Process -Filter "Name='capturi.exe'" | Where-Object { $_.CommandLine -like '*--paza*' } | ForEach-Object { Stop-Process -Id $_.ProcessId -Force }
-Remove-ItemProperty 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run' CapturileMele -ErrorAction SilentlyContinue
+Remove-ItemProperty 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run' CapturileMele, Bilet -ErrorAction SilentlyContinue
 Set-ItemProperty 'HKCU:\Control Panel\Keyboard' PrintScreenKeyForSnippingEnabled 1 -Type DWord
 foreach ($k in 'Software\Microsoft\Windows\CurrentVersion\Explorer\AppKey\18', 'Software\Microsoft\Windows\CurrentVersion\App Paths\notepad.exe', 'Software\Microsoft\Windows\CurrentVersion\App Paths\mspaint.exe', 'Software\Microsoft\Windows\CurrentVersion\App Paths\taskmgr.exe', 'Software\Classes\Directory\shell\Forja', 'Software\Classes\Directory\Background\shell\Forja') {
     Remove-Item "HKCU:\$k" -Recurse -ErrorAction SilentlyContinue

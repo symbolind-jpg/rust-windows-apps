@@ -2,11 +2,58 @@
 
 use std::sync::Arc;
 
+use arke_ui::a11y::A11yExt as _;
 use arke_ui::theme::{self, UiFont as _};
 use gpui::{AnyWindowHandle, App, Bounds, Context, DisplayId, FocusHandle, Global, KeyDownEvent, MouseButton, MouseMoveEvent, ObjectFit, RenderImage, StyledImage as _, Window, WindowBackgroundAppearance, WindowBounds, WindowKind, WindowOptions, div, img, prelude::*, px};
 use smooth_platform::image::Pixels;
 
 use crate::screen::{self, Area, Screen};
+
+/// What the chosen part becomes.
+#[derive(Clone, Copy, Default, PartialEq, Eq)]
+pub enum Want {
+    #[default]
+    Picture,
+    Words,
+    Film,
+}
+
+impl Want {
+    const ALL: [(Self, &'static str); 3] = [(Self::Picture, "Poză"), (Self::Words, "Text"), (Self::Film, "Film")];
+}
+
+/// A part of one monitor.
+pub struct Chosen {
+    pub want: Want,
+    pub monitor: u64,
+    pub on: Area,
+    /// Inside the monitor.
+    pub area: Area,
+    pub pixels: Pixels,
+    pub sound: bool,
+    pub voice: bool,
+}
+
+struct Asks {
+    want: Want,
+    sound: bool,
+    voice: bool,
+}
+impl Global for Asks {}
+
+const KEPT: &str = r"Software\CapturileMele";
+
+/// Whether a film has sound is remembered; what to take is asked anew each time.
+pub fn want(w: Want, cx: &mut App) {
+    use smooth_platform::util::reg_u32;
+    use windows::Win32::System::Registry::HKEY_CURRENT_USER as ME;
+    cx.set_global(Asks { want: w, sound: reg_u32(ME, KEPT, "Sunet") != Some(0), voice: reg_u32(ME, KEPT, "Microfon") == Some(1) });
+}
+
+/// A part is being chosen right now.
+pub fn going(cx: &mut App) -> bool {
+    !cx.default_global::<Picking>().0.is_empty()
+}
 
 /// The windows a choice is made on, one for each screen.
 #[derive(Default)]
@@ -16,6 +63,7 @@ impl Global for Picking {}
 struct Pick {
     focus: FocusHandle,
     pixels: Pixels,
+    monitor: (u64, Area),
     shown: Arc<RenderImage>,
     windows: Vec<Area>,
     from: Option<(i32, i32)>,
@@ -51,7 +99,7 @@ pub fn start(screens: Vec<Screen>, cx: &mut App) -> bool {
         let opened = cx.open_window(options, |window, cx| {
             exactly(window, at);
             cx.new(|cx| {
-                let this = Pick { focus: cx.focus_handle(), pixels: s.picture, shown, windows: s.windows, from: None, now: (-1, -1), here: false };
+                let this = Pick { focus: cx.focus_handle(), pixels: s.picture, monitor: (s.id, at), shown, windows: s.windows, from: None, now: (-1, -1), here: false };
                 this.focus.focus(window, cx);
                 this
             })
@@ -80,7 +128,7 @@ fn exactly(window: &Window, at: Area) {
 }
 
 /// Closes them all and says what was chosen.
-fn end(chosen: Option<Pixels>, cx: &mut App) {
+fn end(chosen: Option<Chosen>, cx: &mut App) {
     let open = std::mem::take(&mut cx.default_global::<Picking>().0);
     // After this event: one of them is the window it came from.
     cx.defer(move |cx| {
@@ -107,8 +155,89 @@ impl Pick {
     }
 
     fn take(&self, a: Option<Area>, cx: &mut App) {
-        end(a.and_then(|a| screen::cut(&self.pixels, a)), cx);
+        let asks = cx.global::<Asks>();
+        let (want, sound, voice) = (asks.want, asks.sound, asks.voice);
+        let all = Area { l: 0, t: 0, r: self.pixels.w as i32, b: self.pixels.h as i32 };
+        let part = a.and_then(|a| Some(Chosen { want, monitor: self.monitor.0, on: self.monitor.1, area: a.inside(all)?, pixels: screen::cut(&self.pixels, a)?, sound, voice }));
+        end(part, cx);
     }
+
+    /// The words at the top: what to take, and how.
+    fn asks(cx: &mut Context<Self>) -> impl IntoElement + use<> {
+        let a = cx.global::<Asks>();
+        let (want, sound, voice) = (a.want, a.sound, a.voice);
+        let pill = |name: &'static str, on: bool| {
+            div()
+                .id(name)
+                .a11y_toggle(name, on)
+                .px(theme::s_12())
+                .py(theme::s_4())
+                .rounded(theme::r_8())
+                .cursor_pointer()
+                .map(|d| if on { d.bg(theme::signal()).text_color(theme::on_signal()) } else { d.hover(|s| s.bg(theme::wash())) })
+                .child(name)
+        };
+        let kinds = Want::ALL.map(|(w, name)| {
+            pill(name, want == w).on_click(cx.listener(move |_, _, _, cx| turn(w, cx)))
+        });
+        let mark = |name: &'static str, on: bool| {
+            div()
+                .id(name)
+                .a11y_toggle(name, on)
+                .flex()
+                .items_center()
+                .gap(theme::s_8())
+                .px(theme::s_8())
+                .py(theme::s_4())
+                .rounded(theme::r_8())
+                .cursor_pointer()
+                .hover(|s| s.bg(theme::wash()))
+                .child(div().size(px(14.)).rounded(px(4.)).border_1().border_color(if on { theme::signal() } else { theme::text_muted() }).when(on, |d| d.bg(theme::signal())))
+                .child(name)
+        };
+        let how = (want == Want::Film).then(|| {
+            div()
+                .flex()
+                .gap(theme::s_4())
+                .child(mark("Sunetul din PC", sound).on_click(cx.listener(|_, _, _, cx| keep("Sunet", |a| &mut a.sound, cx))))
+                .child(mark("Vocea mea", voice).on_click(cx.listener(|_, _, _, cx| keep("Microfon", |a| &mut a.voice, cx))))
+        });
+        let hint = match want {
+            Want::Picture => "Trage un cadru sau apasă pe o fereastră. Enter: tot ecranul. Esc: renunț.",
+            Want::Words => "Trage peste textul pe care îl vrei copiat.",
+            Want::Film => "Alege ce filmez. Enter: tot ecranul.",
+        };
+        div()
+            .id("asks")
+            .occlude()
+            .cursor_default()
+            // A press here is not the start of a frame.
+            .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
+            .flex()
+            .items_center()
+            .gap(theme::s_12())
+            .p(theme::s_8())
+            .pr(theme::s_16())
+            .rounded(theme::r_12())
+            .bg(theme::overlay())
+            .shadow(theme::elev_float())
+            .child(div().flex().gap(theme::s_2()).children(kinds))
+            .children(how)
+            .child(div().text_color(theme::text_muted()).child(hint))
+    }
+}
+
+/// Another kind, on every screen at once.
+fn turn(w: Want, cx: &mut App) {
+    cx.global_mut::<Asks>().want = w;
+    cx.refresh_windows();
+}
+
+fn keep(name: &str, which: impl Fn(&mut Asks) -> &mut bool, cx: &mut App) {
+    let on = which(cx.global_mut::<Asks>());
+    *on = !*on;
+    let _ = smooth_platform::util::reg_set_u32(windows::Win32::System::Registry::HKEY_CURRENT_USER, KEPT, name, u32::from(*on));
+    cx.refresh_windows();
 }
 
 impl Render for Pick {
@@ -147,15 +276,7 @@ impl Render for Pick {
             over.push(div().absolute().inset_0().bg(dim));
         }
         let hint = (self.here && self.from.is_none()).then(|| {
-            div().absolute().top(px(32.)).left_0().right_0().flex().justify_center().child(
-                div()
-                    .px(theme::s_16())
-                    .py(theme::s_12())
-                    .rounded(theme::r_12())
-                    .bg(theme::overlay())
-                    .shadow(theme::elev_float())
-                    .child("Trage un cadru sau apasă pe o fereastră. Enter: tot ecranul. Esc: renunț."),
-            )
+            div().absolute().top(px(32.)).left_0().right_0().flex().justify_center().child(Self::asks(cx))
         });
         div()
             .id("pick")
@@ -208,6 +329,9 @@ impl Render for Pick {
             .on_key_down(cx.listener(|this, e: &KeyDownEvent, _, cx| match e.keystroke.key.as_str() {
                 "escape" => end(None, cx),
                 "enter" | "space" => this.take(Some(Area { l: 0, t: 0, r: this.pixels.w as i32, b: this.pixels.h as i32 }), cx),
+                "p" | "1" => turn(Want::Picture, cx),
+                "t" | "2" => turn(Want::Words, cx),
+                "f" | "3" => turn(Want::Film, cx),
                 _ => {}
             }))
     }

@@ -854,6 +854,7 @@ dependencies = [
 name = "capturi"
 version = "0.1.0"
 dependencies = [
+ "arke-channel",
  "arke-ui",
  "comun",
  "embed-resource",

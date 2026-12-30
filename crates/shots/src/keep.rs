@@ -14,9 +14,14 @@ use windows::core::{Error, Result, w};
 
 /// `Captură 2026-12-30 16.45.10`, as files may be called.
 pub fn new_name() -> String {
+    format!("Captură {}", moment())
+}
+
+/// The date and time, as files may be called.
+pub fn moment() -> String {
     // SAFETY: takes and returns plain data.
     let t = unsafe { GetLocalTime() };
-    format!("Captură {:04}-{:02}-{:02} {:02}.{:02}.{:02}", t.wYear, t.wMonth, t.wDay, t.wHour, t.wMinute, t.wSecond)
+    format!("{:04}-{:02}-{:02} {:02}.{:02}.{:02}", t.wYear, t.wMonth, t.wDay, t.wHour, t.wMinute, t.wSecond)
 }
 
 /// A name that is still free, so nothing is written over.
@@ -87,6 +92,17 @@ pub fn copy(owner: isize, p: &Pixels) -> Result<()> {
             let _ = put(RegisterClipboardFormatW(w!("PNG")), &[&png]);
         }
         let _ = CloseClipboard();
+        done
+    }
+}
+
+/// Text, without a window of ours on the screen.
+pub fn copy_words(t: &str) -> bool {
+    // SAFETY: as in `copy_alone`.
+    unsafe {
+        let Ok(h) = CreateWindowExW(WINDOW_EX_STYLE(0), w!("STATIC"), None, WINDOW_STYLE(0), 0, 0, 0, 0, Some(HWND_MESSAGE), None, None, None) else { return false };
+        let done = smooth_platform::clipboard::write(h.0 as isize, &smooth_platform::clipboard::Clip::Text(t.to_owned()));
+        let _ = DestroyWindow(h);
         done
     }
 }

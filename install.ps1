@@ -20,12 +20,15 @@ foreach ($p in $all.Keys) {
     $same = (Test-Path $to) -and ((Get-FileHash $to).Hash -eq (Get-FileHash "$From\$p.exe").Hash)
     "$p : $(if ($r.ExitCode -eq 0 -and $same) { 'done' } else { 'FAILED' })"
 }
-$setari = "$prog\SetarileMele\setari.exe"; $capturi = "$prog\CapturileMele\capturi.exe"; $notite = "$prog\NotiteleMele\notite.exe"; $forja = "$prog\Forja\forja.exe"
+$setari = "$prog\SetarileMele\setari.exe"; $capturi = "$prog\CapturileMele\capturi.exe"; $notite = "$prog\NotiteleMele\notite.exe"; $forja = "$prog\Forja\forja.exe"; $biletele = "$prog\Bilet\biletele.exe"
 
-# PrtScn, Win+Shift+S: screenshot. Win+I: settings. Ctrl+Shift+Esc: what is running.
+# PrtScn, Win+Shift+S: screenshot. Win+Shift+T: copy text. Win+Shift+R: film. Win+I: settings. Ctrl+Shift+Esc: what is running.
 Set-ItemProperty 'HKCU:\Control Panel\Keyboard' PrintScreenKeyForSnippingEnabled 0 -Type DWord
 Set-ItemProperty 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run' CapturileMele "`"$capturi`" --paza"
 Start-Process $capturi '--paza'
+
+# The sticky notes left on the screen come back when you sign in; with none, nothing stays open.
+Set-ItemProperty 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run' Bilet "`"$biletele`" --pornire"
 
 # The calculator: in Start and on its key.
 $l = (New-Object -ComObject WScript.Shell).CreateShortcut("$start\Calculator.lnk")

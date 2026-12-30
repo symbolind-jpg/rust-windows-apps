@@ -6,7 +6,7 @@ use windows::Win32::Foundation::E_ABORT;
 use windows::Win32::Storage::FileSystem::{REPLACEFILE_IGNORE_MERGE_ERRORS, ReplaceFileW};
 use windows::Win32::System::Com::{CLSCTX_ALL, COINIT_APARTMENTTHREADED, CoCreateInstance, CoInitializeEx, CoUninitialize};
 use windows::Win32::System::Com::CoTaskMemFree;
-use windows::Win32::UI::Shell::{FOLDERID_Documents, FOLDERID_Pictures, KF_FLAG_DEFAULT, SHGetKnownFolderPath, FOF_ALLOWUNDO, FOF_NOCONFIRMATION, FOF_WANTNUKEWARNING, FOFX_RECYCLEONDELETE, FileOperation, IFileOperation, IShellItem, SHCreateItemFromParsingName};
+use windows::Win32::UI::Shell::{FOLDERID_Documents, FOLDERID_Pictures, FOLDERID_Videos, KF_FLAG_DEFAULT, SHGetKnownFolderPath, FOF_ALLOWUNDO, FOF_NOCONFIRMATION, FOF_WANTNUKEWARNING, FOFX_RECYCLEONDELETE, FileOperation, IFileOperation, IShellItem, SHCreateItemFromParsingName};
 use windows::core::{HSTRING, Result};
 
 /// Gives a file new contents in one step: a power cut leaves the old or the new, never half.
@@ -61,6 +61,9 @@ fn known(id: &windows::core::GUID, or: &str) -> PathBuf {
 /// The user's folders, wherever they moved them.
 pub fn pictures() -> PathBuf {
     known(&FOLDERID_Pictures, "Pictures")
+}
+pub fn videos() -> PathBuf {
+    known(&FOLDERID_Videos, "Videos")
 }
 pub fn documents() -> PathBuf {
     known(&FOLDERID_Documents, "Documents")

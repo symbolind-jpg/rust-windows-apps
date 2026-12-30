@@ -13,6 +13,8 @@ use windows::core::HSTRING;
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Opens {
     Capture = 1,
+    Words,
+    Film,
     Settings,
     Working,
 }
@@ -21,6 +23,8 @@ enum Opens {
 const fn asked(vk: VIRTUAL_KEY, win: bool, shift: bool, control: bool, alt: bool) -> Option<Opens> {
     match vk {
         VK_S if win && shift && !control && !alt => Some(Opens::Capture),
+        VK_T if win && shift && !control && !alt => Some(Opens::Words),
+        VK_R if win && shift && !control && !alt => Some(Opens::Film),
         VK_I if win && !shift && !control && !alt => Some(Opens::Settings),
         VK_ESCAPE if control && shift && !win && !alt => Some(Opens::Working),
         _ => None,
@@ -61,8 +65,11 @@ unsafe extern "system" fn hook(code: i32, w: WPARAM, l: LPARAM) -> LRESULT {
 
 fn start(what: usize) {
     let settings = || PathBuf::from(std::env::var_os("LOCALAPPDATA").unwrap_or_default()).join(r"Programs\SetarileMele\setari.exe");
+    let me = || std::env::current_exe().unwrap_or_default();
     let (program, page) = match what {
-        x if x == Opens::Capture as usize => (std::env::current_exe().unwrap_or_default(), Some("--acum")),
+        x if x == Opens::Capture as usize => (me(), Some("--acum")),
+        x if x == Opens::Words as usize => (me(), Some("--text")),
+        x if x == Opens::Film as usize => (me(), Some("--film")),
         x if x == Opens::Working as usize => (settings(), Some("--acum")),
         _ => (settings(), None),
     };
@@ -71,7 +78,8 @@ fn start(what: usize) {
     let _ = std::process::Command::new(program).args(page).spawn();
 }
 
-/// Until the user signs out: PrtScn and Win+Shift+S capture, Win+I and Ctrl+Shift+Esc open the
+/// Until the user signs out: PrtScn and Win+Shift+S capture, Win+Shift+T takes the
+/// words, Win+Shift+R films, Win+I and Ctrl+Shift+Esc open the
 /// settings.
 pub fn guard() {
     // SAFETY: a key, a hook and a message loop of this thread; the mutex lives as long as the
@@ -109,8 +117,10 @@ mod tests {
     fn only_the_exact_keys_are_taken() {
         assert_eq!(asked(VK_I, true, false, false, false), Some(Opens::Settings));
         assert_eq!(asked(VK_S, true, true, false, false), Some(Opens::Capture));
+        assert_eq!(asked(VK_T, true, true, false, false), Some(Opens::Words));
+        assert_eq!(asked(VK_R, true, true, false, false), Some(Opens::Film));
         assert_eq!(asked(VK_ESCAPE, false, true, true, false), Some(Opens::Working));
-        for (k, w, s, c, a) in [(VK_I, false, false, false, false), (VK_I, false, false, true, false), (VK_S, true, false, false, false), (VK_S, false, true, false, false), (VK_ESCAPE, false, false, true, false), (VK_ESCAPE, false, true, false, false), (VK_I, true, false, false, true)] {
+        for (k, w, s, c, a) in [(VK_I, false, false, false, false), (VK_I, false, false, true, false), (VK_S, true, false, false, false), (VK_R, true, false, false, false), (VK_T, false, true, true, false), (VK_S, false, true, false, false), (VK_ESCAPE, false, false, true, false), (VK_ESCAPE, false, true, false, false), (VK_I, true, false, false, true)] {
             assert_eq!(asked(k, w, s, c, a), None);
         }
     }

@@ -1,13 +1,17 @@
 //! Capture: a picture of the screen, or any picture, with something drawn on it.
 //!
-//! `--acum` goes straight to choosing a part of the screen; `--paza` waits for Print Screen.
+//! `--acum` goes straight to choosing a part of the screen, `--text` to choosing words to copy,
+//! `--film` to choosing what to film; `--paza` waits for the keys.
 #![windows_subsystem = "windows"]
 
+mod bar;
 mod draw;
+mod film;
 mod keep;
 mod keys;
 mod pick;
 mod screen;
+mod words;
 
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
@@ -31,6 +35,7 @@ use smooth_platform::{
 };
 
 use draw::{Mark, Shape, Spot};
+use pick::{Chosen, Want};
 use screen::Area;
 
 const TITLE: &str = "Capture";
@@ -101,6 +106,9 @@ struct Editor {
     note: Option<SharedString>,
     note_at: usize,
 }
+
+/// The name under which a running film hears the key.
+const FILMING: &str = "CapturileMele.Film";
 
 #[derive(Default)]
 struct Hub {
@@ -401,6 +409,15 @@ impl Editor {
         self.finish(window, cx, move |p| keep::copy(owner, p).map(|()| "Copiat. Apasă Ctrl+V unde vrei.".into()).map_err(|_| "Alt program ține ocupată copierea. Mai încearcă.".into()));
     }
 
+    fn read_words(&self, cx: &mut Context<Self>) {
+        let Some(base) = self.page.as_ref().map(|p| Arc::clone(&p.base)) else { return };
+        cx.spawn(async move |this, cx| {
+            let read = cx.background_executor().spawn(async move { words::read(&base.pixels) }).await;
+            let _ = this.update(cx, |this, cx| this.say(told(read), cx));
+        })
+        .detach();
+    }
+
     fn choose(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let asked = cx.prompt_for_paths(PathPromptOptions { files: true, directories: false, multiple: false, prompt: Some("Deschide".into()) });
         cx.spawn_in(window, async move |this, cx| {
@@ -443,7 +460,8 @@ impl Editor {
             "c" if m.control => self.copy(window, cx),
             "s" if m.control => self.save(window, cx),
             "o" if m.control => self.choose(window, cx),
-            "n" if m.control => grab(Duration::ZERO, cx),
+            "n" if m.control => grab_for(Want::Picture, Duration::ZERO, cx),
+            "t" if m.control => self.read_words(cx),
             "p" if m.control => self.blank(cx),
             "v" if m.control => self.paste(window, cx),
             "escape" if self.live.is_some() => {
@@ -507,10 +525,11 @@ impl Editor {
                 d.child(Self::button("back", Icon::Undo, "Înapoi (Ctrl+Z)", cx, |this, _, cx| this.back(cx)).disabled(self.undo.is_empty()))
                     .child(Self::button("again", Icon::Redo, "Din nou (Ctrl+Y)", cx, |this, _, cx| this.again(cx)).disabled(self.redo.is_empty()))
                     .child(Self::button("copy", Icon::Copy, "Copiază (Ctrl+C)", cx, |this, window, cx| this.copy(window, cx)))
+                    .child(Self::button("words", Icon::Font, "Copiază textul din imagine (Ctrl+T)", cx, |this, _, cx| this.read_words(cx)))
                     .child(Self::button("open", Icon::Folder, "Deschide o imagine (Ctrl+O)", cx, |this, window, cx| this.choose(window, cx)))
                     .child(Self::button("blank", Icon::PageLine, "Pagină goală (Ctrl+P)", cx, |this, _, cx| this.blank(cx)))
-                    .child(Self::button("later", Icon::Clock, "Captură peste 3 secunde", cx, |_, _, cx| grab(Duration::from_secs(3), cx)))
-                    .child(Button::new("new", "Captură nouă").on_click(cx.listener(|_, _, _, cx| grab(Duration::ZERO, cx))))
+                    .child(Self::button("later", Icon::Clock, "Captură peste 3 secunde", cx, |_, _, cx| grab_for(Want::Picture, Duration::from_secs(3), cx)))
+                    .child(Button::new("new", "Captură nouă").on_click(cx.listener(|_, _, _, cx| grab_for(Want::Picture, Duration::ZERO, cx))))
                     .child(Button::new("save", "Salvează").variant(ButtonVariant::Primary).on_click(cx.listener(|this, _, window, cx| this.save(window, cx))))
                     .child(div().flex_none().w_px().h(theme::s_16()).mx(theme::s_8()).bg(theme::line()))
             })
@@ -617,8 +636,9 @@ impl Editor {
                         .pt(theme::s_12())
                         .flex()
                         .gap(theme::s_8())
-                        .child(Button::new("first", "Captură nouă").variant(ButtonVariant::Primary).on_click(cx.listener(|_, _, _, cx| grab(Duration::ZERO, cx))))
-                        .child(Button::new("later", "Peste 3 secunde").on_click(cx.listener(|_, _, _, cx| grab(Duration::from_secs(3), cx))))
+                        .child(Button::new("first", "Captură nouă").variant(ButtonVariant::Primary).on_click(cx.listener(|_, _, _, cx| grab_for(Want::Picture, Duration::ZERO, cx))))
+                        .child(Button::new("film", "Filmează").on_click(cx.listener(|_, _, _, cx| grab_for(Want::Film, Duration::ZERO, cx))))
+                        .child(Button::new("later", "Peste 3 secunde").on_click(cx.listener(|_, _, _, cx| grab_for(Want::Picture, Duration::from_secs(3), cx))))
                         .child(Button::new("blank", "Pagină goală").on_click(cx.listener(|this, _, _, cx| this.blank(cx))))
                         .child(Button::new("choose", "Deschide o imagine").on_click(cx.listener(|this, _, window, cx| this.choose(window, cx)))),
                 )
@@ -799,6 +819,12 @@ impl Render for Editor {
     }
 }
 
+/// Lets a part of the screen be chosen, for this.
+fn grab_for(want: Want, after: Duration, cx: &mut App) {
+    pick::want(want, cx);
+    grab(after, cx);
+}
+
 /// Puts our window aside and lets a part of the screen be chosen.
 fn grab(after: Duration, cx: &mut App) {
     if let Some(e) = cx.default_global::<Hub>().editor {
@@ -817,16 +843,36 @@ fn grab(after: Duration, cx: &mut App) {
     .detach();
 }
 
+/// The editor, while it is still open.
+fn editor(cx: &mut App) -> Option<WindowHandle<Editor>> {
+    let e = cx.default_global::<Hub>().editor?;
+    e.update(cx, |_, _, _| ()).ok().map(|()| e)
+}
+
+fn editor_there(cx: &mut App) -> bool {
+    editor(cx).is_some()
+}
+
 /// A part of the screen was chosen, or the choice was given up.
-fn chosen(p: Option<Pixels>, cx: &mut App) {
-    let known = cx.default_global::<Hub>().editor;
-    let Some(p) = p else {
+fn chosen(c: Option<Chosen>, cx: &mut App) {
+    let known = editor(cx);
+    let Some(c) = c else {
         match known {
             Some(e) => drop(e.update(cx, |_, window, _| window.activate_window())),
             None => cx.quit(),
         }
         return;
     };
+    match c.want {
+        Want::Film => {
+            let what = film::What { monitor: c.monitor, size: (c.on.w(), c.on.h()), area: c.area, sound: c.sound, voice: c.voice };
+            hear_the_key(cx);
+            return bar::film(what, c.on, cx);
+        }
+        Want::Words => return copy_words(c, cx),
+        Want::Picture => {}
+    }
+    let p = c.pixels;
     // Asked for with a key: the picture is ready to paste, and nothing opens in the way.
     if known.is_none() && keep::copy_alone(&p).is_ok() {
         cx.quit();
@@ -847,6 +893,51 @@ fn chosen(p: Option<Pixels>, cx: &mut App) {
     }
 }
 
+/// What became of the words in a picture.
+fn told(read: windows::core::Result<String>) -> &'static str {
+    match read {
+        Ok(t) if t.trim().is_empty() => "Nu văd niciun text aici.",
+        Ok(t) if keep::copy_words(&t) => "Textul e copiat. Ctrl+V",
+        Ok(_) => "Alt program ține ocupată copierea. Mai încearcă.",
+        Err(_) => "Nu am putut citi textul.",
+    }
+}
+
+fn copy_words(c: Chosen, cx: &mut App) {
+    let on_screen = Area { l: c.area.l + c.on.l, t: c.area.t + c.on.t, r: c.area.r + c.on.l, b: c.area.b + c.on.t };
+    // At once: it also keeps the program open once the choosing is over.
+    bar::say("Citesc textul…", on_screen, c.on, c.monitor, cx);
+    cx.spawn(async move |cx| {
+        let read = cx.background_executor().spawn(async move { words::read(&c.pixels) }).await;
+        cx.update(|cx| bar::tell(told(read), cx));
+    })
+    .detach();
+}
+
+/// From the first film on, the key for filming comes here.
+fn hear_the_key(cx: &mut App) {
+    struct Heard;
+    impl Global for Heard {}
+    if cx.has_global::<Heard>() {
+        return;
+    }
+    cx.set_global(Heard);
+    let (tx, rx) = flume::unbounded();
+    comun::one::listen(FILMING, move |_| {
+        let _ = tx.send(());
+    });
+    cx.spawn(async move |cx| {
+        while rx.recv_async().await.is_ok() {
+            cx.update(|cx| {
+                if !bar::stop(cx) && !pick::going(cx) {
+                    grab_for(Want::Film, Duration::ZERO, cx);
+                }
+            });
+        }
+    })
+    .detach();
+}
+
 fn open_editor(cx: &mut App) -> Option<WindowHandle<Editor>> {
     let e = cx
         .open_window(comun::options(TITLE, ID, size(px(1180.), px(800.)), size(px(900.), px(420.)), cx), |window, cx| {
@@ -862,7 +953,7 @@ fn open_editor(cx: &mut App) -> Option<WindowHandle<Editor>> {
 }
 
 fn main() {
-    let me = comun::install::Program { id: ID, title: TITLE, was: &["Blitz - Capturi și desen", "Blitz", "Capturile mele"], folder: "CapturileMele", file: "capturi.exe", about: "Fotografiază ecranul și desenează pe imagini", opens: None };
+    let me = comun::install::Program { id: ID, title: TITLE, was: &["Blitz - Capturi și desen", "Blitz", "Capturile mele"], folder: "CapturileMele", file: "capturi.exe", about: "Fotografiază și filmează ecranul, desenează pe imagini", opens: None };
     let asked = std::env::args_os().nth(1);
     if asked.as_deref() == Some("--paza".as_ref()) {
         return keys::guard();
@@ -874,14 +965,29 @@ fn main() {
     unsafe {
         let _ = windows::Win32::UI::HiDpi::SetProcessDpiAwarenessContext(windows::Win32::UI::HiDpi::DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
     }
+    #[cfg(feature = "proba")]
+    if asked.as_deref() == Some("--proba-film".as_ref()) {
+        return film::trial(&std::env::args().nth(2).unwrap_or_default());
+    }
     // Before our own start: what was on the screen when the key was pressed.
-    let now = (asked.as_deref() == Some("--acum".as_ref())).then(screen::all);
+    let want = match asked.as_deref().and_then(|a| a.to_str()) {
+        Some("--acum") => Some(Want::Picture),
+        Some("--text") => Some(Want::Words),
+        Some("--film") => Some(Want::Film),
+        _ => None,
+    };
+    // The same key ends a film that is running.
+    if want == Some(Want::Film) && comun::one::hand_over(FILMING, None) {
+        return;
+    }
+    let now = want.map(|_| screen::all());
     let blank = asked.as_deref() == Some("--pagina".as_ref());
     let open = asked.map(PathBuf::from).filter(|p| p.is_file());
     gpui_platform::application().with_assets(Assets).run(move |cx: &mut App| {
         components::dialog::bind_keys(cx);
         text_input::bind_keys(cx);
         motion::set_system_setting(util::system_look().animations);
+        pick::want(want.unwrap_or_default(), cx);
         match now {
             Some(screens) => {
                 arke_ui::theme::set_dark(true);
