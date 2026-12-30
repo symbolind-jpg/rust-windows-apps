@@ -1,4 +1,4 @@
-//! Blitz: a picture of the screen, or any picture, with something drawn on it.
+//! Capture: a picture of the screen, or any picture, with something drawn on it.
 //!
 //! `--acum` goes straight to choosing a part of the screen; `--paza` waits for Print Screen.
 #![windows_subsystem = "windows"]
@@ -33,7 +33,7 @@ use smooth_platform::{
 use draw::{Mark, Shape, Spot};
 use screen::Area;
 
-const TITLE: &str = "Blitz";
+const TITLE: &str = "Capture";
 const ID: &str = "CapturileMele";
 const TOOLS: f32 = 60.;
 const COLORS: [(u32, &str); 6] = [(0xe5_2b32, "Roșu"), (0xff_9f0a, "Portocaliu"), (0xff_d60a, "Galben"), (0x2f_b350, "Verde"), (0x0a_7cff, "Albastru"), (0x16_1616, "Negru")];
@@ -857,7 +857,7 @@ fn open_editor(cx: &mut App) -> Option<WindowHandle<Editor>> {
 }
 
 fn main() {
-    let me = comun::install::Program { id: ID, title: TITLE, word: "Capturi și desen", was: Some("Capturile mele"), folder: "CapturileMele", file: "capturi.exe", about: "Fotografiază ecranul și desenează pe imagini", opens: None };
+    let me = comun::install::Program { id: ID, title: TITLE, was: &["Blitz - Capturi și desen", "Blitz", "Capturile mele"], folder: "CapturileMele", file: "capturi.exe", about: "Fotografiază ecranul și desenează pe imagini", opens: None };
     let asked = std::env::args_os().nth(1);
     if asked.as_deref() == Some("--paza".as_ref()) {
         return keys::guard();

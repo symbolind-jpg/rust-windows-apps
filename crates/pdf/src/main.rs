@@ -1,4 +1,4 @@
-//! Fila: reads PDFs.
+//! PDF: reads PDFs.
 #![windows_subsystem = "windows"]
 
 mod layout;
@@ -28,7 +28,7 @@ use windows::Win32::System::Registry::HKEY_CURRENT_USER;
 use layout::{Column, GAP};
 use pages::{Desk, Said, Want};
 
-const TITLE: &str = "Fila";
+const TITLE: &str = "PDF";
 const ID: &str = "PdfurileMele";
 /// The page each file was left at.
 const PLACES: &str = r"Software\PdfurileMele\Locuri";
@@ -730,7 +730,7 @@ impl Render for Pdfs {
 }
 
 fn main() {
-    let me = comun::install::Program { id: ID, title: TITLE, word: "PDF", was: Some("PDF-urile mele"), folder: "PdfurileMele", file: "pdfuri.exe", about: "Citește PDF-uri", opens: Some(comun::install::Opens { kind: "PDF", extensions: &["pdf"] }) };
+    let me = comun::install::Program { id: ID, title: TITLE, was: &["Fila - PDF", "Fila", "PDF-urile mele"], folder: "PdfurileMele", file: "pdfuri.exe", about: "Citește PDF-uri", opens: Some(comun::install::Opens { kind: "PDF", extensions: &["pdf"] }) };
     if me.started_for_setup() {
         return;
     }

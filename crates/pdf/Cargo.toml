@@ -1,6 +1,6 @@
 [package]
 name = "pdfuri"
-description = "Fila: PDFs"
+description = "PDF reader"
 version.workspace = true
 edition.workspace = true
 license.workspace = true

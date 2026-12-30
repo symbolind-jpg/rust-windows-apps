@@ -1,4 +1,4 @@
-//! Bobina: plays films and music. A song brings the others of its folder along.
+//! Player: plays films and music. A song brings the others of its folder along.
 #![windows_subsystem = "windows"]
 
 mod engine;
@@ -30,7 +30,7 @@ use windows::Win32::System::Registry::HKEY_CURRENT_USER;
 use media::{Controls, Key, Tags};
 use player::{Do, Said};
 
-const TITLE: &str = "Bobina";
+const TITLE: &str = "Player";
 const ID: &str = "FilmeleMele";
 const KEY: &str = r"Software\FilmeleMele";
 /// Where each film was left.
@@ -888,7 +888,7 @@ impl Render for Films {
 fn main() {
     const ALL: &[&str] = &["mp4", "mkv", "mov", "avi", "webm", "m4v", "wmv", "mpg", "mpeg", "ts", "m2ts", "3gp", "mp3", "wav", "flac", "m4a", "aac", "ogg", "opus", "wma"];
     debug_assert_eq!(ALL.len(), media::VIDEO.len() + media::AUDIO.len());
-    let me = comun::install::Program { id: ID, title: TITLE, word: "Filme și muzică", was: Some("Filmele mele"), folder: "FilmeleMele", file: "filme.exe", about: "Filme și muzică", opens: Some(comun::install::Opens { kind: "Film sau muzică", extensions: ALL }) };
+    let me = comun::install::Program { id: ID, title: TITLE, was: &["Bobina - Filme și muzică", "Bobina", "Filmele mele"], folder: "FilmeleMele", file: "filme.exe", about: "Filme și muzică", opens: Some(comun::install::Opens { kind: "Film sau muzică", extensions: ALL }) };
     if me.started_for_setup() {
         return;
     }

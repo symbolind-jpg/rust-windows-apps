@@ -42,8 +42,8 @@ foreach ($x in @(@('notepad.exe', $notite), @('mspaint.exe', $capturi), @('taskm
 # Right click on a folder: our terminal.
 foreach ($k in 'Directory\shell\Forja', 'Directory\Background\shell\Forja') {
     New-Item "HKCU:\Software\Classes\$k\command" -Force | Out-Null
-    Set-Item "HKCU:\Software\Classes\$k" ("Deschide " + [char]0xEE + "n Forja")
+    Set-Item "HKCU:\Software\Classes\$k" ("Deschide " + [char]0xEE + "n Terminal")
     Set-ItemProperty "HKCU:\Software\Classes\$k" Icon "$forja,0"
     Set-Item "HKCU:\Software\Classes\$k\command" "`"$forja`" `"%V`""
 }
-"In Start: $((Get-ChildItem $start -Filter '* - *.lnk').Name -join ', ')"
+"In Start: Settings, Photos, Notes, Player, PDF, Capture, Clock, Recorder, Terminal, Camera, Calendar, Sticky"

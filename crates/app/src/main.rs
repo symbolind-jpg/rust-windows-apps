@@ -1,4 +1,4 @@
-//! Cârma: the settings people use, a small task manager and a calculator, in Romanian,
+//! Settings: the settings people use, a small task manager and a calculator, in Romanian,
 //! with Arke's design (`arke-ui`) and Smooth's way of talking to Windows (`smooth-platform`).
 //!
 //! Slow work is on threads that answer with a [`Msg`]; the window sleeps between answers.
@@ -32,7 +32,7 @@ use gpui::{
 };
 use smooth_platform::{apps, audio, image::Pixels, net, power, stats, util};
 
-const TITLE: &str = "Cârma";
+const TITLE: &str = "Settings";
 const ID: &str = "SetarileMele";
 
 /// The pages, in the order of the list on the left.
@@ -795,7 +795,7 @@ impl Render for Settings {
 }
 
 fn main() {
-    let me = comun::install::Program { id: ID, title: TITLE, word: "Setări", was: Some("Setările mele"), folder: "SetarileMele", file: "setari.exe", about: "Setările calculatorului, pe scurt", opens: None };
+    let me = comun::install::Program { id: ID, title: TITLE, was: &["Cârma - Setări", "Cârma", "Setările mele"], folder: "SetarileMele", file: "setari.exe", about: "Setările calculatorului, pe scurt", opens: None };
     if me.started_for_setup() {
         return;
     }

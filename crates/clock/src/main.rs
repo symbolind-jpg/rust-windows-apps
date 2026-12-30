@@ -1,4 +1,4 @@
-//! Cucu: alarms, a timer and a stopwatch, in Arke's design.
+//! Clock: alarms, a timer and a stopwatch, in Arke's design.
 #![windows_subsystem = "windows"]
 
 mod ring;
@@ -20,7 +20,7 @@ use smooth_platform::util;
 
 use when::{Alarm, DAYS, Kept};
 
-const TITLE: &str = "Cucu";
+const TITLE: &str = "Clock";
 const ID: &str = "CeasulMeu";
 const RING: f32 = 272.;
 
@@ -589,7 +589,7 @@ impl Render for Clock {
 }
 
 fn main() {
-    let me = comun::install::Program { id: ID, title: TITLE, word: "Ceas", was: Some("Ceasul meu"), folder: "CeasulMeu", file: "ceas.exe", about: "Alarme, numărătoare și cronometru", opens: None };
+    let me = comun::install::Program { id: ID, title: TITLE, was: &["Cucu - Ceas", "Cucu", "Ceasul meu"], folder: "CeasulMeu", file: "ceas.exe", about: "Alarme, numărătoare și cronometru", opens: None };
     if me.started_for_setup() || comun::show_running(TITLE) {
         return;
     }

@@ -1,4 +1,4 @@
-//! Clipa: one picture, its neighbours a key away, in Arke's design.
+//! Photos: one picture, its neighbours a key away, in Arke's design.
 //!
 //! Pictures are read on two threads, the one shown first, then the next and the one before.
 //! Zooming and panning glide to where they are asked to go; everything else is still.
@@ -28,7 +28,7 @@ use smooth_platform::{image::Pixels, util};
 
 use file::{Picture, Read};
 
-const TITLE: &str = "Clipa";
+const TITLE: &str = "Photos";
 const ID: &str = "PozeleMele";
 const STRIP: f32 = 76.;
 const THUMB: f32 = 56.;
@@ -994,8 +994,7 @@ fn main() {
     let me = comun::install::Program {
         id: ID,
         title: TITLE,
-        word: "Poze",
-        was: Some("Pozele mele"),
+        was: &["Clipa - Poze", "Clipa", "Pozele mele"],
         folder: "PozeleMele",
         file: "poze.exe",
         about: "Uită-te la poze",

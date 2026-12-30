@@ -1,4 +1,4 @@
-//! Zile: the calendar, in Arke's design.
+//! Calendar: the calendar, in Arke's design.
 #![windows_subsystem = "windows"]
 
 mod plan;
@@ -21,7 +21,7 @@ use smooth_platform::util;
 
 use plan::{Again, BEFORE, Event};
 
-const TITLE: &str = "Zile";
+const TITLE: &str = "Calendar";
 const ID: &str = "Zile";
 /// How far ahead Windows is told about notices; each start tells it again.
 const AHEAD: i64 = 400;
@@ -139,7 +139,7 @@ impl Calendar {
             let ok = done.await;
             let _ = this.update(cx, |this, cx| {
                 if !ok && this.all.iter().any(|e| e.before.is_some()) {
-                    this.trouble = Some("Windows nu mă lasă să te anunț. Vezi notificările în Cârma.".into());
+                    this.trouble = Some("Windows nu mă lasă să te anunț. Vezi notificările în Settings.".into());
                     cx.notify();
                 }
             });
@@ -479,7 +479,7 @@ impl Render for Calendar {
 }
 
 fn main() {
-    let me = comun::install::Program { id: ID, title: TITLE, word: "Calendar", was: None, folder: "Zile", file: "zile.exe", about: "Calendar cu sărbători și anunțuri", opens: None };
+    let me = comun::install::Program { id: ID, title: TITLE, was: &["Zile - Calendar", "Zile"], folder: "Zile", file: "zile.exe", about: "Calendar cu sărbători și anunțuri", opens: None };
     if me.started_for_setup() || comun::show_running(TITLE) {
         return;
     }

@@ -26,10 +26,8 @@ pub struct Program {
     /// The name Windows and the taskbar know the program by.
     pub id: &'static str,
     pub title: &'static str,
-    /// What it is, in a plain word: in Start it stands after the name, so a search finds it.
-    pub word: &'static str,
-    /// The name it had before, whose entries go away.
-    pub was: Option<&'static str>,
+    /// The names it had before, whose entries go away.
+    pub was: &'static [&'static str],
     pub folder: &'static str,
     pub file: &'static str,
     pub about: &'static str,
@@ -71,15 +69,16 @@ impl Program {
     }
 
     fn shortcut(&self) -> Option<PathBuf> {
-        Some(PathBuf::from(std::env::var_os("APPDATA")?).join(r"Microsoft\Windows\Start Menu\Programs").join(format!("{} - {}.lnk", self.title, self.word)))
+        Some(PathBuf::from(std::env::var_os("APPDATA")?).join(r"Microsoft\Windows\Start Menu\Programs").join(format!("{}.lnk", self.title)))
     }
 
-    /// Takes away what was put under the old name.
+    /// Takes away what was put under the old names.
     fn forget_old(&self, at: &Path) {
-        let Some(was) = self.was else { return };
-        let _ = std::fs::remove_file(at.with_file_name(format!("{was}.lnk")));
-        // SAFETY: one value this program wrote, by its full name.
-        let _ = unsafe { RegDeleteKeyValueW(HKEY_CURRENT_USER, &HSTRING::from(REGISTERED), &HSTRING::from(was)) };
+        for &was in self.was {
+            let _ = std::fs::remove_file(at.with_file_name(format!("{was}.lnk")));
+            // SAFETY: one value this program wrote, by its full name.
+            let _ = unsafe { RegDeleteKeyValueW(HKEY_CURRENT_USER, &HSTRING::from(REGISTERED), &HSTRING::from(was)) };
+        }
     }
 
     fn link(&self, exe: &Path, at: &Path) -> Result<()> {

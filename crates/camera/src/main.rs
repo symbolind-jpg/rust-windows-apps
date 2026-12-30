@@ -1,4 +1,4 @@
-//! Vizor: photos and films from the camera, in Arke's design.
+//! Camera: photos and films from the camera, in Arke's design.
 #![windows_subsystem = "windows"]
 
 mod eye;
@@ -19,7 +19,7 @@ use smooth_platform::util;
 
 use eye::{Do, Eye};
 
-const TITLE: &str = "Vizor";
+const TITLE: &str = "Camera";
 const ID: &str = "Vizor";
 
 struct Finder {
@@ -313,7 +313,7 @@ impl Render for Finder {
 }
 
 fn main() {
-    let me = comun::install::Program { id: ID, title: TITLE, word: "Cameră", was: None, folder: "Vizor", file: "vizor.exe", about: "Camera: poze și filme", opens: None };
+    let me = comun::install::Program { id: ID, title: TITLE, was: &["Vizor - Cameră", "Vizor"], folder: "Vizor", file: "vizor.exe", about: "Camera: poze și filme", opens: None };
     if me.started_for_setup() || comun::show_running(TITLE) {
         return;
     }

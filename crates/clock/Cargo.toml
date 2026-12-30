@@ -1,6 +1,6 @@
 [package]
 name = "ceas"
-description = "Cucu: alarms, timer, stopwatch"
+description = "Clock: alarms, timer, stopwatch"
 version.workspace = true
 edition.workspace = true
 license.workspace = true

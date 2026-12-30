@@ -1,6 +1,6 @@
 [package]
 name = "setari"
-description = "Carma: settings, what is running, disk space, calculator"
+description = "Settings, what is running, disk space, calculator"
 version.workspace = true
 edition.workspace = true
 license.workspace = true

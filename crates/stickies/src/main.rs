@@ -1,4 +1,4 @@
-//! Bilet: small notes that stay on the screen, in Arke's design. Each is a window of its own.
+//! Sticky: small notes that stay on the screen, in Arke's design. Each is a window of its own.
 #![windows_subsystem = "windows"]
 
 use std::path::PathBuf;
@@ -18,7 +18,7 @@ use smooth_platform::util;
 use windows::Win32::Foundation::HWND;
 use windows::Win32::UI::WindowsAndMessaging::{HWND_NOTOPMOST, HWND_TOPMOST, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE, SetWindowPos};
 
-const TITLE: &str = "Bilet";
+const TITLE: &str = "Sticky";
 const ID: &str = "Bilet";
 const LETTERS: f32 = 14.;
 const COLORS: [(&str, u32); 6] = [("Galben", 0xf7d774), ("Verde", 0x9ad9a0), ("Albastru", 0x8fc4f2), ("Roz", 0xf4a6c0), ("Mov", 0xc5a8ee), ("Gri", 0xb8bcc4)];
@@ -226,7 +226,7 @@ impl View {
     fn remove(&self, window: &mut Window, cx: &mut Context<Self>) {
         let (id, text) = (self.id, self.editor.read(cx).doc.text().to_owned());
         if !text.trim().is_empty() {
-            let to = comun::disk::free(&std::env::temp_dir(), &format!("Bilet - {}", notite::store::file_stem(&text)), "txt");
+            let to = comun::disk::free(&std::env::temp_dir(), &format!("Sticky - {}", notite::store::file_stem(&text)), "txt");
             if std::fs::write(&to, text).is_ok() {
                 // Not a daemon of the window: the program waits for it before it ends.
                 let _ = std::thread::spawn(move || comun::disk::recycle(&to)).join();
@@ -310,7 +310,7 @@ impl Render for View {
 }
 
 fn main() {
-    let me = comun::install::Program { id: ID, title: TITLE, word: "Bilețele", was: None, folder: "Bilet", file: "biletele.exe", about: "Bilețele care stau pe ecran", opens: None };
+    let me = comun::install::Program { id: ID, title: TITLE, was: &["Bilet - Bilețele", "Bilet"], folder: "Bilet", file: "biletele.exe", about: "Bilețele care stau pe ecran", opens: None };
     if me.started_for_setup() || comun::one::hand_over(ID, None) {
         return;
     }

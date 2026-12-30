@@ -1,6 +1,6 @@
 [package]
 name = "forja"
-description = "Forja: the terminal"
+description = "Terminal"
 version.workspace = true
 edition.workspace = true
 license.workspace = true

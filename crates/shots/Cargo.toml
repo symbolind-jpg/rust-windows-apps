@@ -1,6 +1,6 @@
 [package]
 name = "capturi"
-description = "Blitz: screenshots and drawing"
+description = "Capture: screenshots and drawing"
 version.workspace = true
 edition.workspace = true
 license.workspace = true

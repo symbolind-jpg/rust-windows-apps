@@ -3,9 +3,10 @@ use arke_ui::assets::Icon;
 use arke_ui::chrome::{self, ChromeExt as _};
 use arke_ui::theme::{self, UiFont as _};
 use gpui::{App, Bounds, Context, Pixels, SharedString, Size, TitlebarOptions, Window, WindowBackgroundAppearance, WindowBounds, WindowControlArea, WindowOptions, div, prelude::*, svg};
-use windows::Win32::Foundation::{HWND, LPARAM, WPARAM};
-use windows::Win32::UI::WindowsAndMessaging::{FindWindowW, IsIconic, PostMessageW, SW_RESTORE, SetForegroundWindow, ShowWindow, WM_CLOSE};
-use windows::core::HSTRING;
+use windows::Win32::Foundation::{CloseHandle, HWND, LPARAM, WPARAM};
+use windows::Win32::System::Threading::{OpenProcess, PROCESS_NAME_WIN32, PROCESS_QUERY_LIMITED_INFORMATION, QueryFullProcessImageNameW};
+use windows::Win32::UI::WindowsAndMessaging::{FindWindowExW, GetWindowThreadProcessId, IsIconic, PostMessageW, SW_RESTORE, SetForegroundWindow, ShowWindow, WM_CLOSE};
+use windows::core::{HSTRING, PWSTR};
 
 /// A window that draws its own bar, in the middle of the screen.
 pub fn options(title: &str, id: &str, size: Size<Pixels>, smallest: Size<Pixels>, cx: &App) -> WindowOptions {
@@ -29,11 +30,37 @@ fn ask_to_close(window: &mut Window) {
     }
 }
 
+/// The window with this title that belongs to this same program. Windows' own programs have plain
+/// names too: its Settings must not be taken for ours.
+fn ours(title: &str) -> Option<HWND> {
+    let me = std::env::current_exe().ok()?.file_name()?.to_ascii_lowercase();
+    let title = HSTRING::from(title);
+    let mut after = None;
+    // SAFETY: plain calls on handles from Windows, each checked; the process handle is closed.
+    unsafe {
+        while let Ok(h) = FindWindowExW(None, after, None, &title) {
+            after = Some(h);
+            let mut id = 0;
+            GetWindowThreadProcessId(h, Some(&raw mut id));
+            let Ok(p) = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, false, id) else { continue };
+            let mut path = [0u16; 1024];
+            let mut len = path.len() as u32;
+            let named = QueryFullProcessImageNameW(p, PROCESS_NAME_WIN32, PWSTR(path.as_mut_ptr()), &raw mut len).is_ok();
+            let _ = CloseHandle(p);
+            let path = std::path::PathBuf::from(String::from_utf16_lossy(&path[..len as usize]));
+            if named && path.file_name().is_some_and(|n| n.to_ascii_lowercase() == me) {
+                return Some(h);
+            }
+        }
+    }
+    None
+}
+
 /// Brings the window that is already open to the front. `false`: there is none.
 pub fn show_running(title: &str) -> bool {
     // SAFETY: a window handle from Windows, used at once.
     unsafe {
-        let Ok(h) = FindWindowW(None, &HSTRING::from(title)) else { return false };
+        let Some(h) = ours(title) else { return false };
         if IsIconic(h).as_bool() {
             let _ = ShowWindow(h, SW_RESTORE);
         }

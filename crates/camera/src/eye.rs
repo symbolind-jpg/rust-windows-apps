@@ -195,7 +195,7 @@ fn run(asked: &Receiver<Do>, now: &Mutex<Now>) {
                 let found = all.get(i).map(|c| Open::new(&c.1));
                 let blind = match &found {
                     None => Some("Nu văd nicio cameră legată la calculator."),
-                    Some(Err(e)) if e.code() == E_ACCESSDENIED => Some("Windows nu lasă programele la cameră. Pornește camera din Cârma, la Permisiuni."),
+                    Some(Err(e)) if e.code() == E_ACCESSDENIED => Some("Windows nu lasă programele la cameră. Pornește camera din Settings, la Permisiuni."),
                     Some(Err(_)) => Some("Camera nu pornește. Poate o folosește alt program."),
                     Some(Ok(_)) => None,
                 };

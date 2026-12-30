@@ -1,4 +1,4 @@
-//! Foița: notes that save themselves, each a plain `.txt` in Documents\Notițe. Opened on
+//! Notes: notes that save themselves, each a plain `.txt` in Documents\Notițe. Opened on
 //! another text file it is a simple editor, which saves only when asked.
 #![windows_subsystem = "windows"]
 
@@ -22,7 +22,7 @@ use notite::editor::{Editor, EditorEvent};
 use notite::store::{Form, Note, Opened};
 use notite::{SIZE, doc, store};
 
-const TITLE: &str = "Foița";
+const TITLE: &str = "Notes";
 const ID: &str = "NotiteleMele";
 const KEY: &str = r"Software\NotiteleMele";
 /// The letters' size until it is changed.
@@ -666,8 +666,7 @@ fn main() {
     let me = comun::install::Program {
         id: ID,
         title: TITLE,
-        word: "Notițe",
-        was: Some("Notițele mele"),
+        was: &["Foița - Notițe", "Foița", "Notițele mele"],
         folder: "NotiteleMele",
         file: "notite.exe",
         about: "Notițe care se salvează singure",

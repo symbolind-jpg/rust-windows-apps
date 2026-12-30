@@ -1,4 +1,4 @@
-//! Forja: the terminal, in Arke's design. Several shells, each in its tab.
+//! Terminal: the terminal, in Arke's design. Several shells, each in its tab.
 #![windows_subsystem = "windows"]
 
 mod grid;
@@ -22,7 +22,7 @@ use smooth_platform::util;
 use grid::{Color, Modes, Row, Term};
 use pty::{Pty, Said, Shell};
 
-const TITLE: &str = "Forja";
+const TITLE: &str = "Terminal";
 const ID: &str = "Forja";
 const SIDE: f32 = 12.;
 
@@ -738,14 +738,14 @@ impl Render for Forge {
 }
 
 fn main() {
-    let me = comun::install::Program { id: ID, title: TITLE, word: "Terminal", was: None, folder: "Forja", file: "forja.exe", about: "Terminal: PowerShell, linia de comandă, Git Bash, Linux", opens: None };
+    let me = comun::install::Program { id: ID, title: TITLE, was: &["Forja - Terminal", "Forja"], folder: "Forja", file: "forja.exe", about: "Terminal: PowerShell, linia de comandă, Git Bash, Linux", opens: None };
     if me.started_for_setup() {
         return;
     }
     // SAFETY: before any other thread.
     unsafe {
         std::env::set_var("COLORTERM", "truecolor");
-        std::env::set_var("TERM_PROGRAM", "Forja");
+        std::env::set_var("TERM_PROGRAM", "Terminal");
     }
     let dir = std::env::args_os().nth(1).map(PathBuf::from).filter(|p| p.is_dir());
     gpui_platform::application().with_assets(Assets).run(move |cx: &mut App| {

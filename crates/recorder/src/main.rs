@@ -20,7 +20,7 @@ use smooth_platform::util;
 use comun::disk::free;
 use sound::{Busy, Do, Now, Sound};
 
-const TITLE: &str = "Ecou";
+const TITLE: &str = "Recorder";
 const ID: &str = "Reportofon";
 const KINDS: [&str; 5] = ["m4a", "mp3", "wav", "wma", "flac"];
 const MONTHS: [&str; 12] = ["ian.", "feb.", "mar.", "apr.", "mai", "iun.", "iul.", "aug.", "sept.", "oct.", "nov.", "dec."];
@@ -481,7 +481,7 @@ impl Render for Recorder {
 }
 
 fn main() {
-    let me = comun::install::Program { id: ID, title: TITLE, word: "Reportofon", was: Some("Reportofon"), folder: "Reportofon", file: "reportofon.exe", about: "Înregistrează ce spui la microfon", opens: None };
+    let me = comun::install::Program { id: ID, title: TITLE, was: &["Ecou - Reportofon", "Ecou", "Reportofon"], folder: "Reportofon", file: "reportofon.exe", about: "Înregistrează ce spui la microfon", opens: None };
     if me.started_for_setup() || comun::show_running(TITLE) {
         return;
     }

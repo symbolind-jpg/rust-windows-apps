@@ -1,6 +1,6 @@
 [package]
 name = "zile"
-description = "Zile: the calendar"
+description = "Calendar"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
