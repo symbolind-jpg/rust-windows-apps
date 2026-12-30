@@ -1,0 +1,113 @@
+Pe discul de copii nu mai e loc.
+The backup disk is full.
+
+Discul de copii nu e legat la calculator.
+The backup disk is not connected.
+
+Nicio copie de {} zile
+No backup for {} days
+
+Nu am putut ține minte alegerea.
+Your choice could not be saved.
+
+Copiile nu pot sta în folderul care se copiază.
+The backup cannot be kept inside a folder that is backed up.
+
+Ce folder copiez?
+Which folder should be backed up?
+
+Unde pun copiile?
+Where should the backup be kept?
+
+Am oprit. Ce s-a copiat rămâne.
+Stopped. What was copied stays.
+
+Totul era deja copiat.
+Everything was already backed up.
+
+Gata: {} fișiere noi, {}.
+Done: {} new files, {}.
+
+Se face deja o copie.
+A backup is already being made.
+
+Nu am putut scrie pe discul de copii.
+The backup disk could not be written to.
+
+Se face copia…
+Backing up…
+
+{} fișiere verificate, {} copiate, {}
+{} files checked, {} copied, {}
+
+Lucrează singur, în fundal.
+It works by itself, in the background.
+
+Nicio copie încă
+No backup yet
+
+Alege ce se copiază și unde.
+Choose what to back up, and where.
+
+Totul e ales. Prima copie durează cel mai mult.
+All set. The first backup takes the longest.
+
+Ultima copie: {}
+Last backup: {}
+
+{} fișiere, din care {} noi atunci
+{} files, {} of them new that time
+
+Nu am putut copia {}. Mai încerc data viitoare:
+{} could not be copied. They will be tried again next time:
+
+Fă copia acum
+Back up now
+
+Ce se copiază
+What is backed up
+
+nu e aici acum
+not here now
+
+Nu mai copia
+Stop backing this up
+
+Nu se mai copiază. Copia de până acum rămâne.
+No longer backed up. The copy made so far stays.
+
+Adaugă un folder
+Add a folder
+
+Documente, Desktop și Poze
+Documents, Desktop and Pictures
+
+Alege unde
+Choose where
+
+Cel mai bine pe alt disc: unul din calculator sau unul pe USB.
+Best on another disk: one in the computer or one on USB.
+
+{} liberi
+{} free
+
+Vezi copiile
+See the backup
+
+Unele foldere sunt pe același disc cu copiile. Dacă se strică discul, se pierd amândouă.
+Some folders are on the same disk as the backup. If the disk fails, both are lost.
+
+O dată pe săptămână
+Once a week
+
+Doar când apăs eu
+Only when I press
+
+Se copiază doar ce e nou. Ce schimbi sau ștergi rămâne în „Older versions”, pe zile: de aici nu se șterge nimic.
+Only what is new is copied. What you change or delete stays in “Older versions”, by day: nothing is ever deleted from here.
+
+Nu se copiază ce e doar în cloud, scurtăturile către alte foldere și ce își fac programele singure (node_modules, cache).
+Files that are only in the cloud, links to other folders and what programs make by themselves (node_modules, caches) are not copied.
+
+Ține o copie a folderelor importante pe alt disc
+Keeps a copy of your important folders on another disk

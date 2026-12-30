@@ -1,0 +1,25 @@
+[package]
+name = "documente"
+description = "Opens Word, Excel and PowerPoint files and makes simple changes to them"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+arke-formats.workspace = true
+arke-ui.workspace = true
+comun = { path = "../common" }
+calamine = "0.40"
+flume.workspace = true
+gpui.workspace = true
+gpui_platform.workspace = true
+notite = { path = "../notes" }
+zip.workspace = true
+smooth-platform.workspace = true
+
+[features]
+proba = ["comun/proba"]
+
+[build-dependencies]
+embed-resource = "3"

@@ -10,7 +10,7 @@
 mod folder;
 mod view;
 
-pub use folder::{can_be_named, date, ending, plain, size as size_words};
+pub use folder::{Disk, can_be_named, date, ending, letters, plain, size as size_words};
 pub use view::Picks;
 
 use std::cell::RefCell;

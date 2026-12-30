@@ -1,0 +1,80 @@
+Caută un font
+Find a font
+
+Scrie ceva de probă
+Type something to try
+
+Asta nu e un fișier de font.
+This is not a font file.
+
+Gata. Fontul se vede acum în toate programele.
+Done. All programs can use the font now.
+
+Nu am putut instala tot.
+Not everything could be installed.
+
+L-am scos. Fișierul e în coșul de gunoi.
+Removed. The file is in the Recycle Bin.
+
+Fontul e folosit acum de un program. Închide-l și mai încearcă.
+A program is using this font. Close it and try again.
+
+Fonturi
+Fonts
+
+Copiază numele
+Copy the name
+
+Am copiat numele.
+The name was copied.
+
+Deschide un font…
+Open a font…
+
+Vulpea sare peste gard: ăâîșț 123
+The quick brown fox jumps over the lazy dog 123
+
+Niciun font cu numele ăsta
+No font has this name
+
+Scoate fontul
+Remove the font
+
+Îngroșat
+Bold
+
+Înclinat
+Italic
+
+{} fonturi
+{} fonts
+
+E instalat
+Installed
+
+{} semne
+{} glyphs
+
+are literele românești
+has the Romanian letters
+
+nu are toate literele românești
+does not have all the Romanian letters
+
+Toate fonturile (Esc)
+All fonts (Esc)
+
+Deschide un font… (Ctrl+O)
+Open a font… (Ctrl+O)
+
+Scoți fontul {}?
+Remove the font {}?
+
+Documentele scrise cu el vor arăta altfel. Fișierul merge în coșul de gunoi.
+Documents written with it will look different. The file goes to the Recycle Bin.
+
+Arată fonturile și instalează altele noi
+Shows the fonts and installs new ones
+
+Font
+Font

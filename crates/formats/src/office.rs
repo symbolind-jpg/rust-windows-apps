@@ -20,13 +20,13 @@ use quick_xml::events::{BytesRef, BytesStart, Event};
 use quick_xml::{Reader, XmlVersion};
 
 /// Largest file previewed.
-pub const MAX_FILE: u64 = 50 * 1024 * 1024;
+pub const MAX_FILE: u64 = 300 * 1024 * 1024;
 /// Decompressed bytes read from a main part (document body, sheet, shared strings).
-const MAX_PART: u64 = 4 * 1024 * 1024;
+const MAX_PART: u64 = 96 * 1024 * 1024;
 /// Decompressed bytes read from relationship, workbook and presentation parts.
 const MAX_META: u64 = 1024 * 1024;
 /// Decompressed bytes read from style parts.
-const MAX_STYLES: u64 = 2 * 1024 * 1024;
+const MAX_STYLES: u64 = 8 * 1024 * 1024;
 /// Decompressed bytes read from one slide.
 const MAX_SLIDE: u64 = 1024 * 1024;
 /// Decompressed bytes read from all slides together.
@@ -42,11 +42,11 @@ const MAX_TEXT: usize = 200_000;
 /// Rows kept from a document table.
 const MAX_TABLE_ROWS: usize = 300;
 /// Characters kept per table or sheet cell.
-const MAX_CELL: usize = 500;
+const MAX_CELL: usize = 5_000;
 /// Rows of a sheet shown.
-pub const SHEET_ROWS: u32 = 200;
+pub const SHEET_ROWS: u32 = 20_000;
 /// Columns of a sheet shown.
-pub const SHEET_COLS: u32 = 40;
+pub const SHEET_COLS: u32 = 256;
 /// Slides read from a presentation.
 pub const MAX_SLIDES: usize = 300;
 /// Text lines kept per slide.
@@ -2346,11 +2346,49 @@ struct SheetRef {
 
 /// Reads a workbook's sheet names and the cells of visible sheet `index` (the first if out of
 /// range).
+pub fn read_workbook(reader: impl Read + Seek, index: usize) -> Result<Workbook, OfficeError> {
+    read_workbook_and_formats(reader, index).map(|(book, _)| book)
+}
+
+/// How the cells of a workbook show their numbers, by the style each cell names.
+#[derive(Clone, Debug, Default)]
+pub struct Formats {
+    styles: Vec<(Format, u16)>,
+    date1904: bool,
+}
+
+impl Formats {
+    /// The stored number `raw` as a cell of this style shows it.
+    pub fn show(&self, style: usize, raw: &str) -> String {
+        let general = Format::General;
+        format_number(raw, self.styles.get(style).map_or(&general, |s| &s.0), self.date1904)
+    }
+
+    /// Whether the style shows a date, a percentage.
+    pub fn is_date(&self, style: usize) -> bool {
+        matches!(self.styles.get(style), Some((Format::Date { date: true, .. }, _)))
+    }
+
+    /// The look of the style: an index into [`Sheet::looks`].
+    pub fn look(&self, style: usize) -> u16 {
+        self.styles.get(style).map_or(0, |s| s.1)
+    }
+
+    /// Whether days are counted from 1904.
+    pub fn from_1904(&self) -> bool {
+        self.date1904
+    }
+}
+
+/// [`read_workbook`], with what it takes to show a number that is changed later.
 #[expect(
     clippy::too_many_lines,
     reason = "One pass: sheet list, the sheet's cells, then only the styles and shared strings it uses"
 )]
-pub fn read_workbook(reader: impl Read + Seek, index: usize) -> Result<Workbook, OfficeError> {
+pub fn read_workbook_and_formats(
+    reader: impl Read + Seek,
+    index: usize,
+) -> Result<(Workbook, Formats), OfficeError> {
     let mut pkg = Package::open(reader)?;
     let main = pkg.main_part("xl/workbook.xml")?;
     let part = pkg.read(&main, MAX_META)?.ok_or(OfficeError::Malformed)?;
@@ -2383,15 +2421,15 @@ pub fn read_workbook(reader: impl Read + Seek, index: usize) -> Result<Workbook,
         sheet: Sheet::default(),
     };
     let Some(sheet_ref) = sheet_refs.get(book.index) else {
-        return Ok(book);
+        return Ok((book, Formats::default()));
     };
     let rels = pkg.rels(&main)?;
     let Some(target) = rels.iter().find(|r| r.id == sheet_ref.rel) else {
-        return Ok(book);
+        return Ok((book, Formats::default()));
     };
     let target = target.target.clone();
     let Some(part) = pkg.read(&target, MAX_PART)? else {
-        return Ok(book);
+        return Ok((book, Formats::default()));
     };
     let mut sheet = Sheet {
         truncated: part.truncated,
@@ -2478,6 +2516,12 @@ pub fn read_workbook(reader: impl Read + Seek, index: usize) -> Result<Workbook,
             },
         );
     }
+    let mut formats = Formats { styles: vec![(Format::General, 0); worked_out.keys().filter(|k| **k < MAX_STYLE_ITEMS).max().map_or(0, |m| m + 1)], date1904 };
+    for (ix, style) in worked_out {
+        if let Some(to) = formats.styles.get_mut(ix) {
+            *to = style;
+        }
+    }
     if looks.len() > 1 {
         sheet.looks = looks;
     }
@@ -2516,7 +2560,7 @@ pub fn read_workbook(reader: impl Read + Seek, index: usize) -> Result<Workbook,
         m.rows * m.cols > 1
     });
     book.sheet = sheet;
-    Ok(book)
+    Ok((book, formats))
 }
 
 // ───────────────────────── Presentations ─────────────────────────
@@ -3793,7 +3837,7 @@ mod tests {
         for r in 1..=SHEET_ROWS + 5 {
             let _ = write!(
                 data,
-                r#"<row r="{r}"><c r="A{r}"><v>{r}</v></c><c r="AZ{r}"><v>1</v></c></row>"#
+                r#"<row r="{r}"><c r="A{r}"><v>{r}</v></c><c r="XA{r}"><v>1</v></c></row>"#
             );
         }
         let book = read_workbook(Cursor::new(fixtures::xlsx(&[("S", &data)], &[], "")), 0).unwrap();

@@ -1,0 +1,134 @@
+Grafic
+Chart
+
+Diapozitivul {}
+Slide {}
+
+Suma: {}   Media: {}   Numere: {}
+Sum: {}   Average: {}   Numbers: {}
+
+Ce scrie în celulă
+What the cell says
+
+Enter scrie, Esc renunță
+Enter writes, Esc cancels
+
+Foaia 1
+Sheet 1
+
+Tabelul e foarte mare: se văd primele 20.000 de rânduri. Restul rămâne în fișier.
+This table is very large: the first 20,000 rows are shown. The rest stays in the file.
+
+Document Word
+Word document
+
+Tabel Excel
+Excel spreadsheet
+
+Listă CSV
+CSV list
+
+Document nou
+New document
+
+Word
+Word
+
+Excel
+Excel
+
+PowerPoint
+PowerPoint
+
+Salvează ca…
+Save as…
+
+Deschide…
+Open…
+
+Tabel nou
+New spreadsheet
+
+Îngroșat (Ctrl+B)
+Bold (Ctrl+B)
+
+Înclinat (Ctrl+I)
+Italic (Ctrl+I)
+
+Subliniat (Ctrl+U)
+Underline (Ctrl+U)
+
+nesalvat
+not saved
+
+Pe tot ecranul (F5)
+Full screen (F5)
+
+Nu am găsit
+Not found
+
+Înapoi (Shift+F3)
+Previous (Shift+F3)
+
+Înainte (F3)
+Next (F3)
+
+Trage aici un document
+Drop a document here
+
+Word, Excel, CSV și PowerPoint
+Word, Excel, CSV and PowerPoint
+
+Celulele cu … se calculează când deschizi fișierul în Excel.
+Cells with … are worked out when you open the file in Excel.
+
+Arată fișiere Word, Excel și PowerPoint și schimbă lucruri simple în ele
+Shows Word, Excel and PowerPoint files, and makes simple changes to them
+
+Document
+Document
+
+Fișierul are parolă sau e într-un format vechi. Aici nu se poate deschide.
+This file has a password or is in an old format. It cannot be opened here.
+
+Formatul ăsta vechi nu se poate deschide aici. Salvează-l ca docx, xlsx sau pptx.
+This old format cannot be opened here. Save it as docx, xlsx or pptx.
+
+Fișierul e stricat sau nu e ce spune numele lui.
+The file is damaged or is not what its name says.
+
+Fișierul e prea mare ca să fie deschis aici.
+The file is too large to open here.
+
+Nu am găsit fișierul.
+The file was not found.
+
+Fișierul e deschis în alt program sau e doar de citit.
+The file is open in another program or is read-only.
+
+Nu am putut citi sau scrie fișierul.
+The file could not be read or written.
+
+Partea asta se schimbă doar în Word.
+This part can only be changed in Word.
+
+Alege întâi textul.
+Select the text first.
+
+Pagina
+Page
+
+Pagina asta are doar un grafic.
+This page holds only a chart.
+
+E prea departe ca să se vadă aici.
+That is too far to be shown here.
+
+De formula asta țin mai multe celule. Se schimbă doar în Excel.
+Several cells belong to this formula. It can only be changed in Excel.
+
+Capul acestui tabel se schimbă doar în Excel.
+The header of this table can only be changed in Excel.
+
+E prea mult text pentru o celulă.
+That is too much text for one cell.
