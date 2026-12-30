@@ -31,7 +31,7 @@ It installs for the current user, without administrator rights. The programs are
 
 **After installing:** `PrtScn` and `Win+Shift+S` let you pick a part of the screen and copy it, ready to paste (open Capture from Start to draw on it), `Win+I` opens our Settings, `Ctrl+Shift+Esc` shows what is running, and right-clicking a folder opens it in our Terminal. Files open with these programs once you choose them in Windows, under Default apps.
 
-**What it does not do:** it does not replace Windows underneath. Updates, antivirus and your password stay with Windows, and our Settings sends you there when needed. Camera is new and has not been tried with a real camera yet.
+**What it does not do:** it does not replace Windows underneath. Updates, antivirus and your password stay with Windows, and our Settings sends you there when needed. Camera is new: photos were tried on one laptop, video has not been tried yet.
 
 **Build:** Rust 1.100 and the Visual Studio C++ tools, then `sh build.sh`. The programs land in `target/release-fast`, where `install.ps1` finds them.
 
