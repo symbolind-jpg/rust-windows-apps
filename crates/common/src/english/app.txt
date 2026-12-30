@@ -1409,7 +1409,7 @@ Tabele Excel
 Excel spreadsheets
 
 Arhive
-Zip files
+Archives
 
 Securitate Windows (iconița)
 Windows Security (icon)

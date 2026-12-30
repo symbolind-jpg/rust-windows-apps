@@ -17,6 +17,7 @@ const ROMANIAN: u32 = 0x18;
 /// each program, and one for what they share.
 const ENGLISH: &[&str] = &[
     include_str!("english/app.txt"),
+    include_str!("english/archive.txt"),
     include_str!("english/calendar.txt"),
     include_str!("english/camera.txt"),
     include_str!("english/clock.txt"),

@@ -1,0 +1,203 @@
+Oprit.
+Stopped.
+
+Nu mai e loc pe disc.
+The disk is full.
+
+Nu am putut face arhiva. Un fișier e folosit de alt program sau nu am voie să scriu acolo.
+The archive could not be made. A file is in use by another program, or writing there is not allowed.
+
+Parola nu e bună.
+Wrong password.
+
+Arhivele rar cu parolă nu se pot deschide aici.
+Rar archives with a password cannot be opened here.
+
+Lipsește o parte din arhivă. Pune toate părțile în același folder.
+A part of the archive is missing. Put all its parts in the same folder.
+
+Nu am găsit arhiva sau e folosită de alt program.
+The archive was not found, or another program is using it.
+
+Nu am voie să scriu acolo.
+Writing there is not allowed.
+
+Arhiva s-a schimbat între timp. Deschide-o din nou.
+The archive has changed in the meantime. Open it again.
+
+Arhiva e făcută într-un fel pe care nu îl știu citi.
+This kind of archive cannot be read here.
+
+Numele ăsta e deja în arhivă.
+That name is already in the archive.
+
+Arhiva asta nu se poate schimba, doar deschide.
+This archive cannot be changed, only opened.
+
+Nu e o arhivă cu fișiere înăuntru.
+This is not an archive with files in it.
+
+Arhiva e stricată sau nu e o arhivă.
+The archive is damaged, or it is not an archive.
+
+{} de fișiere
+{} files
+
+Mai am puțin de lucru la ce ai cerut înainte.
+Still working on what you asked for before.
+
+Citesc arhiva…
+Reading the archive…
+
+Gata: {}.
+Done: {}.
+
+Gata: {}. Ce era deja acolo a rămas neatins.
+Done: {}. What was already there was left alone.
+
+Gata: {}. Am lăsat afară ce nu era sigur.
+Done: {}. What was not safe was left out.
+
+Scot fișierele…
+Extracting…
+
+Deschid fișierul…
+Opening the file…
+
+Ai deschis o copie. Ce schimbi în ea nu ajunge în arhivă.
+You opened a copy. Changes to it do not go into the archive.
+
+Schimb arhiva…
+Changing the archive…
+
+Unde le scot?
+Where should they go?
+
+Scoate aici
+Extract here
+
+Ce folder pui în arhivă?
+Which folder goes in the archive?
+
+Ce fișiere pui în arhivă?
+Which files go in the archive?
+
+Arhivă zip
+Zip archive
+
+Arhivă 7z
+7z archive
+
+Fac arhiva…
+Making the archive…
+
+Arhiva e gata.
+The archive is ready.
+
+Ce pui în arhivă?
+What goes in the archive?
+
+Deschide o arhivă
+Open an archive
+
+Scoate ce am ales…
+Extract selected…
+
+Scoate tot în…
+Extract all to…
+
+Scoate tot aici
+Extract all here
+
+Șterge din arhivă
+Delete from the archive
+
+Deschide o arhivă…
+Open an archive…
+
+Arhivă din fișiere…
+Archive from files…
+
+Arhivă dintr-un folder…
+Archive from a folder…
+
+Un folder mai sus
+Up one folder
+
+Adaugă fișiere în arhivă
+Add files to the archive
+
+Scoate în…
+Extract to…
+
+Scoate tot
+Extract all
+
+Într-un folder nou, lângă arhivă
+To a new folder, next to the archive
+
+Nu e nimic aici.
+There is nothing here.
+
+Trage aici o arhivă sau ce vrei să strângi
+Drop an archive here, or what you want to pack
+
+Deschide zip, rar, 7z și tar. Face zip și 7z.
+Opens zip, rar, 7z and tar. Makes zip and 7z.
+
+Strânge fișiere
+Pack files
+
+Strânge un folder
+Pack a folder
+
+Unul ales, {}
+1 selected, {}
+
+{} alese, {}
+{} selected, {}
+
+Din arhiva asta doar scoți. În zip poți și adăuga.
+You can only extract from this one. A zip can be added to.
+
+Arhiva are parolă
+The archive has a password
+
+Ștergi „{}” din arhivă?
+Delete “{}” from the archive?
+
+Ștergi {} lucruri din arhivă?
+Delete {} items from the archive?
+
+Ce ștergi nu se mai poate aduce înapoi.
+What you delete cannot be brought back.
+
+Sunt deja în arhivă. Le înlocuiești?
+Already in the archive. Replace them?
+
+Cele vechi se pierd.
+The old ones will be lost.
+
+Arhivă nouă
+New archive
+
+Se deschide pe orice calculator.
+Opens on any computer.
+
+Iese mai mică și poate avea parolă.
+Comes out smaller and can have a password.
+
+Lasă gol dacă nu vrei parolă. Dacă o uiți, nu o mai poate deschide nimeni.
+Leave it empty for no password. If you forget it, nobody can open the archive.
+
+Salvează…
+Save…
+
+Arhivă din fișiere (Ctrl+N)
+Archive from files (Ctrl+N)
+
+Deschide o arhivă (Ctrl+O)
+Open an archive (Ctrl+O)
+
+Deschide și face arhive zip, rar și 7z
+Opens zip, rar and 7z archives, and makes new ones

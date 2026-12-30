@@ -10,10 +10,19 @@
 mod folder;
 mod view;
 
+pub use folder::{can_be_named, date, ending, plain, size as size_words};
+pub use view::Picks;
+
+use std::cell::RefCell;
+use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
-use gpui::{App, Bounds, SharedString, Task, Window, WindowBounds, WindowKind, prelude::*, px, size};
+use arke_core::file_look::Look;
+use arke_core::filetype::kind_for_extension;
+use arke_ui::assets::Icon;
+use arke_ui::{file_art, theme};
+use gpui::{AnyElement, App, Bounds, Image, ImageFormat, SharedString, Task, Window, WindowBounds, WindowKind, div, img, prelude::*, px, size, svg};
 
 use crate::t;
 
@@ -42,6 +51,22 @@ pub struct Ask {
     pub dir: Option<PathBuf>,
     /// The name to start from, when saving.
     pub name: String,
+}
+
+/// The small picture of a file or a folder, as in Arke.
+pub fn art(name: &str, folder: bool, large: bool) -> AnyElement {
+    type Known = HashMap<(Look, bool), Arc<Image>>;
+    thread_local!(static ART: RefCell<Known> = RefCell::default());
+    let side = if large { px(56.) } else { theme::icon() };
+    if folder {
+        let (behind, front) = theme::folder_colors();
+        let part = |i: Icon, c| svg().absolute().inset_0().size(side).path(i.path()).text_color(c);
+        return div().relative().flex_none().size(side).child(part(Icon::FolderBack, behind)).child(part(Icon::FolderFront, front)).into_any_element();
+    }
+    let ending = folder::ending(name);
+    let look = Look::of(kind_for_extension(&ending), &ending);
+    let picture = ART.with_borrow_mut(|all| Arc::clone(all.entry((look, !large)).or_insert_with(|| Arc::new(Image::from_bytes(ImageFormat::Svg, file_art::svg(&look, !large).into_bytes())))));
+    img(picture).flex_none().size(side).into_any_element()
 }
 
 /// Asks for files or folders. `None`: the user gave up.

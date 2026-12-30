@@ -209,6 +209,22 @@ dependencies = [
 ]
 
 [[package]]
+name = "arhive"
+version = "2.1.0"
+dependencies = [
+ "arke-channel",
+ "arke-core",
+ "arke-ui",
+ "comun",
+ "embed-resource",
+ "gpui-pre",
+ "gpui-pre-platform",
+ "sevenz-rust2",
+ "smooth-platform",
+ "windows 0.62.2",
+]
+
+[[package]]
 name = "arke-channel"
 version = "0.0.0"
 dependencies = [

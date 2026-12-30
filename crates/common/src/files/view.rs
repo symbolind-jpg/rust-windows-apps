@@ -1,6 +1,6 @@
 //! The window itself: places on the left, the folder on the right, what is chosen below.
 
-use std::cell::{Cell, RefCell};
+use std::cell::Cell;
 use std::collections::{BTreeSet, HashMap};
 use std::ops::Range;
 use std::path::{Path, PathBuf};
@@ -9,8 +9,6 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Duration;
 
-use arke_core::file_look::Look;
-use arke_core::filetype::kind_for_extension;
 use arke_ui::a11y::{self, A11yExt as _};
 use arke_ui::assets::Icon;
 use arke_ui::chrome::ChromeExt as _;
@@ -19,7 +17,7 @@ use arke_ui::components::{Button, ButtonVariant, Dialog, DialogButtons, IconButt
 use arke_ui::scrollbar::{self, ScrollbarDrag};
 use arke_ui::text_input::{self, InputEvent, TextInput};
 use arke_ui::theme::{self, UiFont as _};
-use arke_ui::{chrome, components, file_art, keynav, place_art};
+use arke_ui::{chrome, components, keynav, place_art};
 use gpui::{
     AnyElement, App, ClickEvent, Context, Entity, FocusHandle, Focusable as _, Image, ImageFormat, KeyDownEvent, Modifiers, MouseButton, MouseDownEvent, ObjectFit, Pixels, Point, RenderImage,
     ScrollStrategy, SharedString, UniformListScrollHandle, Window, WindowControlArea, div, img, prelude::*, px, svg, uniform_list,
@@ -64,17 +62,17 @@ pub fn wake(window: &Window) {
 
 /// What is chosen, by place in the list.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
-struct Picks {
-    set: BTreeSet<usize>,
-    at: Option<usize>,
+pub struct Picks {
+    pub set: BTreeSet<usize>,
+    pub at: Option<usize>,
     from: usize,
 }
 impl Picks {
-    fn one(i: usize) -> Self {
+    pub fn one(i: usize) -> Self {
         Self { set: BTreeSet::from([i]), at: Some(i), from: i }
     }
     /// A click or a move of the arrows to `i`.
-    fn to(&mut self, i: usize, m: Modifiers, many: bool) {
+    pub fn to(&mut self, i: usize, m: Modifiers, many: bool) {
         if many && m.shift && self.at.is_some() {
             self.set = (self.from.min(i)..=self.from.max(i)).collect();
             self.at = Some(i);
@@ -158,7 +156,6 @@ pub struct Files {
     scroll: UniformListScrollHandle,
     bar: ScrollbarDrag,
     columns: usize,
-    art: RefCell<HashMap<(Look, bool), Arc<Image>>>,
     small: HashMap<String, Option<Arc<RenderImage>>>,
     reading: usize,
     seen: Rc<Cell<(usize, usize)>>,
@@ -239,7 +236,6 @@ impl Files {
             scroll: UniformListScrollHandle::new(),
             bar: ScrollbarDrag::default(),
             columns: 1,
-            art: RefCell::default(),
             small: HashMap::new(),
             reading: 0,
             seen: Rc::default(),
@@ -888,20 +884,11 @@ impl Files {
     // ---- Drawing ----
 
     fn art(&self, it: &Item, large: bool) -> AnyElement {
-        let side = if large { px(56.) } else { theme::icon() };
-        if it.folder {
-            let (behind, front) = theme::folder_colors();
-            let part = |i: Icon, c| svg().absolute().inset_0().size(side).path(i.path()).text_color(c);
-            return div().relative().flex_none().size(side).child(part(Icon::FolderBack, behind)).child(part(Icon::FolderFront, front)).into_any_element();
-        }
         if let Some(Some(p)) = self.small.get(&it.name) {
             let (w, h) = if large { (px(CELL - 24.), px(84.)) } else { (px(22.), px(22.)) };
             return img(Arc::clone(p)).flex_none().w(w).h(h).rounded(px(if large { 6. } else { 3. })).object_fit(if large { ObjectFit::Contain } else { ObjectFit::Cover }).into_any_element();
         }
-        let ending = folder::ending(&it.name);
-        let look = Look::of(kind_for_extension(&ending), &ending);
-        let picture = Arc::clone(self.art.borrow_mut().entry((look, !large)).or_insert_with(|| Arc::new(Image::from_bytes(ImageFormat::Svg, file_art::svg(&look, !large).into_bytes()))));
-        img(picture).flex_none().size(side).into_any_element()
+        super::art(&it.name, it.folder, large)
     }
 
     fn tool(id: &'static str, icon: Icon, label: &'static str, cx: &Context<Self>, act: impl Fn(&mut Self, &mut Window, &mut Context<Self>) + 'static) -> IconButton {
