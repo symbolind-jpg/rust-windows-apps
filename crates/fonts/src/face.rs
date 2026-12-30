@@ -135,20 +135,51 @@ pub fn install(f: &File) -> std::io::Result<()> {
     Ok(())
 }
 
-/// Takes out one of this person's own fonts; the file goes to the Recycle Bin.
+/// Files of fonts that were taken out while a program was using them.
+const LEFT: (&str, &str) = (r"Software\RustApps\Fonts", "Left");
+
+fn left() -> Vec<PathBuf> {
+    reg_text(HKEY_CURRENT_USER, LEFT.0, LEFT.1).unwrap_or_default().split('|').filter(|p| !p.is_empty()).map(PathBuf::from).collect()
+}
+
+fn keep_left(all: &[PathBuf]) {
+    let all: Vec<_> = all.iter().map(|p| p.to_string_lossy()).collect();
+    let _ = reg_set_text(HKEY_CURRENT_USER, LEFT.0, LEFT.1, &all.join("|"));
+}
+
+/// Takes out one of this person's own fonts; the file goes to the Recycle Bin. `false`: a program
+/// is using it, so the file goes the next time, and Windows no longer loads it.
 pub fn remove(name: &str, file: &Path) -> bool {
     // Only what is in this person's folder is deleted; a font listed from elsewhere is left there.
     let ours = folder().is_some_and(|d| file.starts_with(d));
     // SAFETY: the string outlives the call.
     while unsafe { RemoveFontResourceW(&HSTRING::from(file)) }.as_bool() {}
-    if ours && file.exists() && comun::disk::recycle(file).is_err() {
-        // SAFETY: as above; still in use somewhere, so it stays as it was.
-        unsafe { AddFontResourceW(&HSTRING::from(file)) };
-        return false;
-    }
     reg_delete(HKEY_CURRENT_USER, OURS, name);
+    let gone = !ours || !file.exists() || comun::disk::recycle_quietly(file).is_ok();
+    if !gone {
+        let mut all = left();
+        all.retain(|p| p != file);
+        all.push(file.to_owned());
+        keep_left(&all);
+    }
     tell();
-    true
+    gone
+}
+
+/// The files left behind before, now that nothing may be using them.
+pub fn sweep() {
+    let was = left();
+    if was.is_empty() {
+        return;
+    }
+    let used = own();
+    let still: Vec<PathBuf> = was
+        .into_iter()
+        // One that was installed again since stays, and so does whatever is not in the fonts folder.
+        .filter(|p| folder().is_some_and(|d| p.parent() == Some(&d)) && !used.iter().any(|(_, u)| u == p))
+        .filter(|p| p.exists() && comun::disk::recycle_quietly(p).is_err())
+        .collect();
+    keep_left(&still);
 }
 
 #[cfg(test)]

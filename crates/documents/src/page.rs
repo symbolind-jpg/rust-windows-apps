@@ -302,7 +302,7 @@ impl Page {
     }
 
     pub fn undo(&mut self, forward: bool, cx: &mut Context<Self>) {
-        if let Some(to) = self.word.undo(forward) {
+        if let Some(to) = self.word.undo(forward, self.head) {
             self.go(to, false, cx);
             self.changed(true, cx);
         }

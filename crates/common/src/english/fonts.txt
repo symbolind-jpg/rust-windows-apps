@@ -16,8 +16,8 @@ Not everything could be installed.
 L-am scos. Fișierul e în coșul de gunoi.
 Removed. The file is in the Recycle Bin.
 
-Fontul e folosit acum de un program. Închide-l și mai încearcă.
-A program is using this font. Close it and try again.
+L-am scos. Un program îl folosește acum, așa că dispare după ce repornești calculatorul.
+Removed. A program is using it now, so it goes away after you restart the computer.
 
 Fonturi
 Fonts

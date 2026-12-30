@@ -98,7 +98,7 @@ dependencies = [
 
 [[package]]
 name = "alege"
-version = "2.1.0"
+version = "2.2.0"
 dependencies = [
  "arke-ui",
  "comun",
@@ -224,7 +224,7 @@ dependencies = [
 
 [[package]]
 name = "arhive"
-version = "2.1.0"
+version = "2.2.0"
 dependencies = [
  "arke-channel",
  "arke-core",
@@ -619,7 +619,7 @@ checksum = "ac07cdecf99051d9a5238b80f35af32cdeba5b336e55d957b318b50137e18da5"
 
 [[package]]
 name = "biletele"
-version = "2.1.0"
+version = "2.2.0"
 dependencies = [
  "arke-channel",
  "arke-ui",
@@ -636,7 +636,7 @@ dependencies = [
 
 [[package]]
 name = "birou"
-version = "2.1.0"
+version = "2.2.0"
 dependencies = [
  "arke-channel",
  "arke-ui",
@@ -939,7 +939,7 @@ dependencies = [
 
 [[package]]
 name = "capturi"
-version = "2.1.0"
+version = "2.2.0"
 dependencies = [
  "arke-channel",
  "arke-ui",
@@ -1009,7 +1009,7 @@ dependencies = [
 
 [[package]]
 name = "ceas"
-version = "2.1.0"
+version = "2.2.0"
 dependencies = [
  "arke-ui",
  "comun",
@@ -1206,7 +1206,7 @@ checksum = "3d7b894f5411737b7867f4827955924d7c254fc9f4d91a6aad6b097804b1018b"
 
 [[package]]
 name = "comun"
-version = "2.1.0"
+version = "2.2.0"
 dependencies = [
  "arke-channel",
  "arke-core",
@@ -1274,7 +1274,7 @@ dependencies = [
 
 [[package]]
 name = "copii"
-version = "2.1.0"
+version = "2.2.0"
 dependencies = [
  "arke-channel",
  "arke-ui",
@@ -1742,7 +1742,7 @@ dependencies = [
 
 [[package]]
 name = "documente"
-version = "2.1.0"
+version = "2.2.0"
 dependencies = [
  "arke-channel",
  "arke-formats",
@@ -2001,7 +2001,7 @@ checksum = "f01f72121f35ff82c86494a151be666e9f76c6614e4b30a98db901247630d908"
 
 [[package]]
 name = "fereastra"
-version = "2.1.0"
+version = "2.2.0"
 dependencies = [
  "windows 0.62.2",
  "windows-core 0.62.2",
@@ -2019,7 +2019,7 @@ dependencies = [
 
 [[package]]
 name = "filme"
-version = "2.1.0"
+version = "2.2.0"
 dependencies = [
  "arke-channel",
  "arke-core",
@@ -2141,7 +2141,7 @@ dependencies = [
 
 [[package]]
 name = "fonturi"
-version = "2.1.0"
+version = "2.2.0"
 dependencies = [
  "arke-channel",
  "arke-ui",
@@ -2183,7 +2183,7 @@ checksum = "aa9a19cbb55df58761df49b23516a86d432839add4af60fc256da840f66ed35b"
 
 [[package]]
 name = "forja"
-version = "2.1.0"
+version = "2.2.0"
 dependencies = [
  "arke-channel",
  "arke-ui",
@@ -4135,7 +4135,7 @@ dependencies = [
 
 [[package]]
 name = "notite"
-version = "2.1.0"
+version = "2.2.0"
 dependencies = [
  "arke-core",
  "arke-ui",
@@ -4784,7 +4784,7 @@ dependencies = [
 
 [[package]]
 name = "pdfuri"
-version = "2.1.0"
+version = "2.2.0"
 dependencies = [
  "arke-channel",
  "arke-ui",
@@ -5070,7 +5070,7 @@ checksum = "4a6394b9e965e73d0a289ee54f589087e2c676aedf60885baf52c76b771e4958"
 
 [[package]]
 name = "poze"
-version = "2.1.0"
+version = "2.2.0"
 dependencies = [
  "arke-channel",
  "arke-core",
@@ -5590,7 +5590,7 @@ checksum = "19b30a45b0cd0bcca8037f3d0dc3421eaf95327a17cad11964fb8179b4fc4832"
 
 [[package]]
 name = "reportofon"
-version = "2.1.0"
+version = "2.2.0"
 dependencies = [
  "arke-ui",
  "comun",
@@ -5993,7 +5993,7 @@ dependencies = [
 
 [[package]]
 name = "setari"
-version = "2.1.0"
+version = "2.2.0"
 dependencies = [
  "arke-channel",
  "arke-ui",
@@ -6961,7 +6961,7 @@ checksum = "0b928f33d975fc6ad9f86c8f283853ad26bdd5b10b7f1542aa2fa15e2289105a"
 
 [[package]]
 name = "vizor"
-version = "2.1.0"
+version = "2.2.0"
 dependencies = [
  "arke-ui",
  "comun",
@@ -8168,7 +8168,7 @@ dependencies = [
 
 [[package]]
 name = "zile"
-version = "2.1.0"
+version = "2.2.0"
 dependencies = [
  "arke-ui",
  "comun",

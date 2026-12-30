@@ -83,6 +83,7 @@ impl Fonts {
             note_at: 0,
             menu: None,
         };
+        std::thread::spawn(face::sweep);
         this.gather(cx);
         this.focus.focus(window, cx);
         if !open.is_empty() {
@@ -177,7 +178,7 @@ impl Fonts {
         let done = self.mine(name).iter().map(|(n, p)| face::remove(n, p)).filter(|d| !d).count() == 0;
         self.shown = Shown::All;
         self.gather(cx);
-        self.say(if done { t("L-am scos. Fișierul e în coșul de gunoi.") } else { t("Fontul e folosit acum de un program. Închide-l și mai încearcă.") }, cx);
+        self.say(if done { t("L-am scos. Fișierul e în coșul de gunoi.") } else { t("L-am scos. Un program îl folosește acum, așa că dispare după ce repornești calculatorul.") }, cx);
     }
 
     fn ask_open(&mut self, window: &mut Window, cx: &mut Context<Self>) {

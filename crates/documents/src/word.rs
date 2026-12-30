@@ -899,12 +899,13 @@ impl Word {
     }
 
     /// Goes one step back, or forward again; says where the caret was.
-    pub fn undo(&mut self, forward: bool) -> Option<Place> {
+    /// `now` is where the caret is; the way back leads there.
+    pub fn undo(&mut self, forward: bool, now: Place) -> Option<Place> {
         let step = if forward { self.redo.pop() } else { self.undo.pop() }?;
         let mut back: Vec<Splice> = step.back.into_iter().filter_map(|s| self.swap(s)).collect();
         back.reverse();
         let to = if forward { &mut self.undo } else { &mut self.redo };
-        to.push(Step { back, caret: step.caret, typed: None });
+        to.push(Step { back, caret: now, typed: None });
         self.see_all();
         let par = step.caret.0.min(self.pars.len().saturating_sub(1));
         Some((par, step.caret.1.min(self.pars.get(par).map_or(0, |p| p.text.len()))))
@@ -1109,6 +1110,18 @@ mod tests {
     }
 
     #[test]
+    fn redo_puts_the_caret_back_where_it_was() {
+        let mut w = Word::new();
+        let mut at = (0, 0);
+        for part in ["unu", " ", "doi"] {
+            at = w.put(at, at, part).unwrap();
+        }
+        assert_eq!(w.undo(false, at), Some((0, 4)));
+        assert_eq!(w.undo(true, (0, 4)), Some((0, 7)));
+        assert_eq!(w.undo(false, (0, 7)), Some((0, 4)));
+    }
+
+    #[test]
     fn paragraphs_split_and_join_and_come_back() {
         let mut w = with(TWO);
         let was = w.body.bytes();
@@ -1120,10 +1133,10 @@ mod tests {
         assert_eq!(texts(&w), ["Bună ziua!", "Doi\ttrei"]);
         assert_eq!(w.put((0, 1), (1, 1), "a\nb\nc"), Some((2, 1)));
         assert_eq!(texts(&w), ["Ba", "b", "coi\ttrei"]);
-        while w.undo(false).is_some() {}
+        while w.undo(false, (0, 0)).is_some() {}
         assert_eq!(w.body.bytes(), was);
         assert!(!w.changed());
-        while w.undo(true).is_some() {}
+        while w.undo(true, (0, 0)).is_some() {}
         assert_eq!(texts(&w), ["Ba", "b", "coi\ttrei"]);
     }
 
@@ -1135,10 +1148,10 @@ mod tests {
             at = w.put(at, at, c).unwrap();
         }
         assert_eq!(texts(&w), ["ațb c"]);
-        w.undo(false);
-        w.undo(false);
+        w.undo(false, (0, 0));
+        w.undo(false, (0, 0));
         assert_eq!(texts(&w), ["ațb"]);
-        w.undo(false);
+        w.undo(false, (0, 0));
         assert_eq!(texts(&w), [""]);
     }
 

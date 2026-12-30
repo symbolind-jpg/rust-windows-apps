@@ -528,8 +528,6 @@ impl Book {
             let all: Vec<At> = page.cells.keys().copied().collect();
             all.into_iter().for_each(|at| page.show(at));
         }
-        // Nothing of the old file is written over: it is kept as a new one.
-        me.saved = None;
         Ok(me)
     }
 

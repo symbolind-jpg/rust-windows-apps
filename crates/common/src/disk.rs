@@ -6,7 +6,7 @@ use windows::Win32::Foundation::E_ABORT;
 use windows::Win32::Storage::FileSystem::{REPLACEFILE_IGNORE_MERGE_ERRORS, ReplaceFileW};
 use windows::Win32::System::Com::{CLSCTX_ALL, COINIT_APARTMENTTHREADED, CoCreateInstance, CoInitializeEx, CoUninitialize};
 use windows::Win32::System::Com::CoTaskMemFree;
-use windows::Win32::UI::Shell::{FOLDERID_Desktop, FOLDERID_Documents, FOLDERID_Downloads, FOLDERID_Music, FOLDERID_Pictures, FOLDERID_Videos, KF_FLAG_DEFAULT, SHGetKnownFolderPath, FOF_ALLOWUNDO, FOF_NOCONFIRMATION, FOF_WANTNUKEWARNING, FOFX_RECYCLEONDELETE, FileOperation, IFileOperation, IShellItem, SHCreateItemFromParsingName};
+use windows::Win32::UI::Shell::{FOLDERID_Desktop, FOLDERID_Documents, FOLDERID_Downloads, FOLDERID_Music, FOLDERID_Pictures, FOLDERID_Videos, KF_FLAG_DEFAULT, SHGetKnownFolderPath, FOF_ALLOWUNDO, FOF_NOCONFIRMATION, FOF_WANTNUKEWARNING, FOFX_RECYCLEONDELETE, FOF_NOERRORUI, FOF_SILENT, FILEOPERATION_FLAGS, FileOperation, IFileOperation, IShellItem, SHCreateItemFromParsingName};
 use windows::core::{HSTRING, Result};
 
 /// Gives a file new contents in one step: a power cut leaves the old or the new, never half.
@@ -30,12 +30,21 @@ pub fn replace(path: &Path, contents: &[u8]) -> std::io::Result<()> {
 /// Moves a file to the Recycle Bin. Where there is none (some sticks and network folders)
 /// Windows asks before it deletes for good.
 pub fn recycle(path: &Path) -> Result<()> {
+    recycle_with(path, FILEOPERATION_FLAGS(0))
+}
+
+/// The same with nothing on the screen when it cannot be done, such as a file in use.
+pub fn recycle_quietly(path: &Path) -> Result<()> {
+    recycle_with(path, FOF_NOERRORUI | FOF_SILENT)
+}
+
+fn recycle_with(path: &Path, more: FILEOPERATION_FLAGS) -> Result<()> {
     // SAFETY: COM is started and ended on this thread, which is made for this.
     unsafe {
         CoInitializeEx(None, COINIT_APARTMENTTHREADED).ok()?;
         let done = (|| {
             let op: IFileOperation = CoCreateInstance(&FileOperation, None, CLSCTX_ALL)?;
-            op.SetOperationFlags(FOF_ALLOWUNDO | FOF_NOCONFIRMATION | FOF_WANTNUKEWARNING | FOFX_RECYCLEONDELETE)?;
+            op.SetOperationFlags(FOF_ALLOWUNDO | FOF_NOCONFIRMATION | FOF_WANTNUKEWARNING | FOFX_RECYCLEONDELETE | more)?;
             let item: IShellItem = SHCreateItemFromParsingName(&HSTRING::from(path), None)?;
             op.DeleteItem(&item, None)?;
             op.PerformOperations()?;
