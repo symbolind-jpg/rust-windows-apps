@@ -10,6 +10,7 @@ mod menu;
 mod photo;
 mod picture;
 mod player;
+mod sound;
 mod subs;
 mod veiled;
 
@@ -65,6 +66,13 @@ const PLACES: &str = r"Software\FilmeleMeleProba\Locuri";
 const LATER: &str = r"Software\FilmeleMele\Intarzieri";
 #[cfg(feature = "proba")]
 const LATER: &str = r"Software\FilmeleMeleProba\Intarzieri";
+/// The same for the sound.
+#[cfg(not(feature = "proba"))]
+const SOUND_LATER: &str = r"Software\FilmeleMele\IntarzieriSunet";
+#[cfg(feature = "proba")]
+const SOUND_LATER: &str = r"Software\FilmeleMeleProba\IntarzieriSunet";
+/// Twice as far as the end of the bar.
+const LOUDEST: f64 = 2.;
 /// The controls go away this long after the mouse rests on a film.
 const REST: Duration = Duration::from_millis(2500);
 /// Films at least this long are taken up where they were left.
@@ -129,6 +137,8 @@ enum Act {
     WordsFile,
     Later(f64),
     OnTime,
+    SoundLater(f64),
+    SoundOnTime,
     Letters(i32),
     Shape(usize),
     Cut(usize),
@@ -234,6 +244,8 @@ struct Films {
     /// Which reading of subtitles is wanted; the ones before stop.
     reading: Arc<AtomicU64>,
     delay: f64,
+    /// How much later than the picture the sound comes, in seconds.
+    sound_delay: f64,
     /// Of the usual size of the letters, out of a hundred.
     letters: u32,
     marks: (Option<f64>, Option<f64>),
@@ -336,6 +348,7 @@ impl Films {
             word: None,
             reading: Arc::default(),
             delay: 0.,
+            sound_delay: 0.,
             letters: util::reg_u32(HKEY_CURRENT_USER, KEY, "Litere").unwrap_or(100).clamp(50, 300),
             marks: (None, None),
             shape: 0,
@@ -450,11 +463,12 @@ impl Films {
         self.note = None;
         self.turned = 0;
         self.delay = util::reg_u32(HKEY_CURRENT_USER, LATER, &path.to_string_lossy()).map_or(0., |n| f64::from(n.cast_signed()) / 1000.);
+        self.sound_delay = util::reg_u32(HKEY_CURRENT_USER, SOUND_LATER, &path.to_string_lossy()).map_or(0., |n| f64::from(n.cast_signed()) / 1000.);
         let from = util::reg_u32(HKEY_CURRENT_USER, PLACES, &path.to_string_lossy()).map_or(0., f64::from);
         if !media::is_song(&path) {
             self.rate = 1.;
         }
-        self.send(Do::Open { id: self.id, path: path.clone(), from, volume: self.loud(), rate: self.rate });
+        self.send(Do::Open { id: self.id, path: path.clone(), from, volume: self.loud(), rate: self.rate, delay: (self.sound_delay * 1000.) as i32 });
         if from > 0. {
             self.say(f("Continuă de la {}", &[&clock(from)]), cx);
         }
@@ -882,10 +896,16 @@ impl Films {
         if self.muted { 0. } else { self.volume.powf(1.7) }
     }
     fn set_volume(&mut self, v: f64, cx: &mut Context<Self>) {
-        self.volume = v.clamp(0., 1.);
+        let before = self.volume;
+        self.volume = ((v * 100.).round() / 100.).clamp(0., LOUDEST);
         self.muted = false;
         self.send(Do::Volume(self.loud()));
-        let _ = util::reg_set_u32(HKEY_CURRENT_USER, KEY, "Volum", (self.volume * 100.).round() as u32);
+        // Louder than the file is for now only: the next start is not a shock.
+        let _ = util::reg_set_u32(HKEY_CURRENT_USER, KEY, "Volum", (self.volume.min(1.) * 100.).round() as u32);
+        // Past the end of the bar only the number tells.
+        if self.volume > 1. || before > 1. {
+            self.say(f("Volum: {}%", &[&(self.volume * 100.).round()]), cx);
+        }
         self.wake(cx);
     }
     fn mute(&mut self, cx: &mut Context<Self>) {
@@ -1096,6 +1116,8 @@ impl Films {
             }),
             Act::Later(by) if self.word.is_some() => self.set_delay(self.delay + by, cx),
             Act::OnTime => self.set_delay(0., cx),
+            Act::SoundLater(by) if film && !self.sounds.is_empty() => self.set_sound_delay(self.sound_delay + by, cx),
+            Act::SoundOnTime => self.set_sound_delay(0., cx),
             Act::Letters(by) => {
                 self.letters = self.letters.saturating_add_signed(by).clamp(50, 300);
                 let _ = util::reg_set_u32(HKEY_CURRENT_USER, KEY, "Litere", self.letters);
@@ -1175,6 +1197,22 @@ impl Films {
         self.say(text, cx);
     }
 
+    fn set_sound_delay(&mut self, to: f64, cx: &mut Context<Self>) {
+        let ms = ((to * 1000.).round() as i32).clamp(-sound::FAR, sound::FAR);
+        self.sound_delay = f64::from(ms) / 1000.;
+        self.send(Do::SoundDelay(ms));
+        if let Some(p) = &self.path {
+            let p = p.to_string_lossy();
+            if ms == 0 { util::reg_delete(HKEY_CURRENT_USER, SOUND_LATER, &p) } else { drop(util::reg_set_u32(HKEY_CURRENT_USER, SOUND_LATER, &p, ms.cast_unsigned())) }
+        }
+        let text = match ms {
+            0 => t("Sunetul vine odată cu imaginea.").to_owned(),
+            1.. => f("Sunetul vine cu {} ms mai târziu.", &[&ms]),
+            _ => f("Sunetul vine cu {} ms mai devreme.", &[&-ms]),
+        };
+        self.say(text, cx);
+    }
+
     fn say_words(&mut self, cx: &mut Context<Self>) {
         let text = match self.word.and_then(|i| self.words.get(i)).filter(|_| self.subs_on) {
             Some(w) => f("Subtitrare: {}", &[&w.name]),
@@ -1244,6 +1282,8 @@ impl Films {
             ("f1", ..) => Act::Keys,
             ("b", ..) => Act::NextSound,
             ("v", ..) => Act::NextWords,
+            ("g", .., true) => Act::SoundLater(-0.05),
+            ("h", .., true) => Act::SoundLater(0.05),
             ("g", ..) => Act::Later(-0.05),
             ("h", ..) => Act::Later(0.05),
             ("e", ..) => Act::Frame,

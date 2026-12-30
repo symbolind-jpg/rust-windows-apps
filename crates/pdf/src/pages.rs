@@ -1,6 +1,7 @@
 //! The work behind the window, each on a thread of its own: drawing the pages with the reader
 //! built into Windows (`Windows.Data.Pdf`), reading the letters on them, and putting changes on.
 
+use std::borrow::Cow;
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Condvar, Mutex};
@@ -116,7 +117,26 @@ pub fn com() {
     let _ = unsafe { CoInitializeEx(None, COINIT_MULTITHREADED) };
 }
 
+/// Windows puts a red sign of its own over every note and forgets its colour. For the screen, and
+/// for paper, ours pass for drawings, which it shows as they look in the file.
+fn as_drawn(bytes: &[u8]) -> Cow<'_, [u8]> {
+    const OURS: &[u8] = b"/NM(rust-";
+    const NOTE: &[u8] = b")/Subtype/Text";
+    const DRAWING: &[u8] = b")/Subtype/Ink ";
+    let mut out = Cow::Borrowed(bytes);
+    let mut at = 0;
+    while let Some(i) = bytes[at..].windows(OURS.len()).position(|w| w == OURS) {
+        at += i + OURS.len();
+        let end = at + bytes[at..].iter().take_while(|b| b.is_ascii_digit()).count();
+        if bytes[end..].starts_with(NOTE) {
+            out.to_mut()[end..end + DRAWING.len()].copy_from_slice(DRAWING);
+        }
+    }
+    out
+}
+
 pub fn load(bytes: &[u8], password: Option<&str>) -> Result<PdfDocument> {
+    let bytes = &*as_drawn(bytes);
     let stream = InMemoryRandomAccessStream::new()?;
     let w = DataWriter::CreateDataWriter(&stream.GetOutputStreamAt(0)?)?;
     for part in bytes.chunks(16 << 20) {
@@ -453,6 +473,8 @@ mod tests {
             mark(3, 1, Kind::Picture(Arc::new(pic)), Affine::new([40., 0., 0., 20., 10., 10.])),
             mark(4, 1, Kind::Note("Bună".into()), Affine::translate((70., 150.))),
         ]);
+        // Yellow, as asked, and not the red sign of Windows.
+        let note = |p: &Pixels| p.bgra.chunks(4).filter(|c| c[0] < 30 && c[1] > 190 && c[2] > 230).count();
         let out = b.with(&s, &[], &info, false).unwrap();
         assert!(out.starts_with(&bytes));
         let doc = load(&out, None).unwrap();
@@ -462,6 +484,7 @@ mod tests {
         assert!(p.bgra.chunks(4).filter(|c| c[0] < 60 && c[2] > 200).count() > 900);
         let p = pixels(&doc, 1, 100).unwrap();
         assert_eq!((at(&p, 15, 180), at(&p, 45, 180)), (vec![0, 0, 255], vec![255, 0, 0]));
+        assert!(note(&p) > 100, "{}", note(&p));
         // Read again, the marks are found, with their words; taken away, they are gone for good.
         let (mut b, info) = base(&out);
         assert_eq!(info.pages[1].old.iter().map(|o| o.text.as_str()).collect::<Vec<_>>(), ["", "Bună"]);

@@ -594,3 +594,18 @@ Only the sound is playing.
 
 Se deschide adresa…
 Opening the address…
+
+Volum: {}%
+Volume: {}%
+
+Odată cu imaginea
+In step with the picture
+
+Sunetul vine odată cu imaginea.
+The sound is in step with the picture.
+
+Sunetul vine cu {} ms mai târziu.
+The sound comes {} ms later.
+
+Sunetul vine cu {} ms mai devreme.
+The sound comes {} ms earlier.

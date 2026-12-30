@@ -141,6 +141,15 @@ impl Films {
                 }
                 // Slower and quieter are the same words here; the empty place tells them apart.
                 all.extend([row(t("Mai tare"), "↑", Act::Volume(0.05)), row(f("Mai încet{}", &[&""]), "↓", Act::Volume(-0.05)), row(t("Fără sunet"), "M", Act::Mute).on(self.muted)]);
+                if !self.song() {
+                    let some = !self.sounds.is_empty();
+                    all.extend([
+                        Item::Line,
+                        row(t("Mai devreme"), "Shift+G", Act::SoundLater(-0.05)).can(some),
+                        row(t("Mai târziu"), "Shift+H", Act::SoundLater(0.05)).can(some),
+                        row(t("Odată cu imaginea"), "", Act::SoundOnTime).can(self.sound_delay != 0.),
+                    ]);
+                }
                 all
             }
             Part::Words => {

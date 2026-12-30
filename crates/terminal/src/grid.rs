@@ -46,6 +46,7 @@ impl Row {
     fn blank(cols: usize, with: Cell) -> Self {
         Self { cells: vec![with; cols], wrapped: false }
     }
+    #[cfg(test)]
     pub fn text(&self) -> String {
         self.cells.iter().filter(|c| c.style & TAIL == 0).map(|c| c.ch).collect()
     }

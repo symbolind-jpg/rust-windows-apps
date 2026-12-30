@@ -20,7 +20,7 @@ pub enum Asked {
 /// The keys, as the page about them says them; shown through `t`.
 pub const KEYS: [(&str, &[(&str, &str)]); 6] = [
     ("Redare", &[("Spațiu", "Pornește sau oprește"), ("← →", "Înapoi, înainte 5 secunde"), ("Shift+← →", "3 secunde"), ("Alt+← →", "10 secunde"), ("Ctrl+← →", "Un minut"), ("Ctrl+Alt+← →", "5 minute"), ("Ctrl+T", "Mergi la un moment"), ("Home", "De la început"), ("E", "Cadrul următor"), ("[ ]", "Mai încet, mai repede"), ("=", "Viteza normală"), ("X", "Repetă o parte: începutul, capătul, gata")]),
-    ("Sunet", &[("↑ ↓", "Mai tare, mai încet"), ("Rotița", "Mai tare, mai încet"), ("M", "Fără sunet"), ("B", "Următoarea pistă de sunet")]),
+    ("Sunet", &[("↑ ↓", "Mai tare, mai încet"), ("Rotița", "Mai tare, mai încet"), ("M", "Fără sunet"), ("B", "Următoarea pistă de sunet"), ("Shift+G H", "Mai devreme, mai târziu")]),
     ("Subtitrare", &[("S", "Arată sau ascunde"), ("V", "Următoarea subtitrare"), ("G H", "Mai devreme, mai târziu"), ("Shift+↑ ↓", "Litere mai mari, mai mici"), ("Ctrl+Rotița", "Litere mai mari, mai mici")]),
     ("Imagine", &[("F", "Tot ecranul"), ("I", "Fereastră mică"), ("O", "Mereu deasupra"), ("Shift+S", "Fotografiază cadrul"), ("A", "Proporții"), ("C", "Decupare"), ("Z", "Mai aproape"), ("Shift+Z", "Mai departe"), ("T", "Rotește")]),
     ("Listă", &[("L", "Arată lista"), ("N P", "Următorul, cel dinainte"), ("Shift+N P", "Capitolul următor, cel dinainte"), ("R", "Amestecă"), ("Shift+R", "Repetă lista, fișierul, nimic"), ("Ctrl+Y", "Salvează lista")]),

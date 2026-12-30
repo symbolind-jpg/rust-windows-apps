@@ -26,7 +26,7 @@ They also open and save files through a window of their own, not the one in Wind
 
 **In PDF:** find words even in scanned pages, highlight, underline, strike, draw, type anywhere, add notes and pictures, draw or type your signature, fill in forms, turn, move, add, take out and delete pages, open files with a password, make a file smaller for e-mail. What you add is saved as standard PDF notes, so other readers show it too. A signature here is a picture, not an electronic one with a certificate.
 
-**In Player:** `F1` shows every key. `.srt`, `.ass`, `.vtt` and `.sub` subtitles, with their size and delay; picture subtitles (PGS, VobSub) are not shown, and films with only DTS or TrueHD sound play without it.
+**In Player:** `F1` shows every key. Volume goes up to 200%, and the sound can come earlier or later than the picture. `.srt`, `.ass`, `.vtt` and `.sub` subtitles, with their size and delay; picture subtitles (PGS, VobSub) are not shown, and films with only DTS or TrueHD sound play without it.
 
 **Install:** download `rust-windows-apps.zip` from [Releases](../../releases/latest), unzip it and run this in its folder:
 

@@ -13,11 +13,13 @@ use crate::engine::{OpenRequest, Opened, Player, PlayerEvent};
 
 pub enum Do {
     /// The number comes back with every answer, so late ones about another film are left out.
-    Open { id: u64, path: PathBuf, from: f64, volume: f64, rate: f64 },
+    Open { id: u64, path: PathBuf, from: f64, volume: f64, rate: f64, delay: i32 },
     Play,
     Pause,
     Seek(f64),
     Volume(f64),
+    /// How much later than the picture the sound comes, in thousandths of a second.
+    SoundDelay(i32),
     Rate(f64),
     /// The next picture, and stay on it.
     Step,
@@ -92,7 +94,7 @@ pub fn run(asked: &flume::Receiver<Do>, say: &dyn Fn(u64, Said) -> bool) {
         let mut seek = None;
         for d in first.into_iter().chain(asked.try_iter()) {
             match d {
-                Do::Open { id, path, from, volume, rate } => {
+                Do::Open { id, path, from, volume, rate, delay } => {
                     // The one before lets go of the card first.
                     now = None;
                     seek = None;
@@ -112,6 +114,7 @@ pub fn run(asked: &flume::Receiver<Do>, say: &dyn Fn(u64, Said) -> bool) {
                         Ok((p, opened)) => {
                             picture = opened.width > 0;
                             p.set_volume(volume);
+                            p.set_sound_delay(delay);
                             p.set_rate(rate);
                             if from > 0. {
                                 p.seek(from);
@@ -134,6 +137,7 @@ pub fn run(asked: &flume::Receiver<Do>, say: &dyn Fn(u64, Said) -> bool) {
                         Do::Play => p.play(),
                         Do::Pause => p.pause(),
                         Do::Volume(v) => p.set_volume(v),
+                        Do::SoundDelay(ms) => p.set_sound_delay(ms),
                         Do::Rate(r) => p.set_rate(r),
                         Do::Step => p.step(),
                         Do::Sound(n) => p.choose_sound(n),

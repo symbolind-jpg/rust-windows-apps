@@ -28,3 +28,6 @@ proba = ["comun/proba"]
 
 [build-dependencies]
 embed-resource = "3"
+
+[dev-dependencies]
+windows = { workspace = true, features = ["Win32_Media_Audio", "Win32_Media_Audio_Endpoints"] }

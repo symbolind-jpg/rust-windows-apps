@@ -224,6 +224,8 @@ struct Slot {
 /// A video being played in this process. Dropping it stops playback and releases everything.
 pub struct Player {
     engine: IMFMediaEngine,
+    /// What the sound goes through on its way out.
+    wish: std::sync::Arc<crate::sound::Wish>,
     events: flume::Receiver<u32>,
     ring: Vec<Slot>,
     next: usize,
@@ -313,6 +315,12 @@ impl Player {
         unsafe { engine.SetMuted(false) }.map_err(media("media engine"))?;
         // SAFETY: as above.
         unsafe { engine.SetVolume(1.) }.map_err(media("media engine"))?;
+        // Without it the film plays all the same, only never louder than the file.
+        let wish = std::sync::Arc::new(crate::sound::Wish::default());
+        // SAFETY: the engine keeps the effect as long as it needs it.
+        if let Err(err) = engine.cast::<IMFMediaEngineEx>().and_then(|e| unsafe { e.InsertAudioEffect(&crate::sound::effect(std::sync::Arc::clone(&wish)), true) }) {
+            log::info!("video: sound effect: {err}");
+        }
         let source = BSTR::from(request.path.as_os_str().to_string_lossy().as_ref());
         if request.changes.is_empty() {
             // SAFETY: the engine copies the string; setting the source starts loading it.
@@ -332,6 +340,7 @@ impl Player {
 
         let mut player = Self {
             engine,
+            wish,
             events,
             ring: Vec::new(),
             next: 0,
@@ -585,8 +594,14 @@ impl Player {
         }
     }
 
-    /// The sound's volume, 0 (silent) to 1 (full).
+    /// How much later than the picture the sound comes, in thousandths of a second.
+    pub fn set_sound_delay(&self, ms: i32) {
+        self.wish.later(ms);
+    }
+
+    /// The sound's volume, 0 (silent) to 1 (as in the file) and louder.
     pub fn set_volume(&self, volume: f64) {
+        self.wish.louder(volume);
         // SAFETY: plain call on the engine.
         if let Err(err) = unsafe { self.engine.SetVolume(volume.clamp(0., 1.)) } {
             log::info!("video: volume: {err}");
@@ -1192,5 +1207,68 @@ mod tests {
             Some((1920, 1080))
         );
         assert_eq!(display_size((0, 1080), None, (1920, 1080)), None);
+    }
+
+    /// Plays a film with two quiet sounds, at 2 s and at 6 s, and says when each is heard and how
+    /// loud, by the meter Windows keeps for this program alone.
+    #[test]
+    #[ignore = "needs speakers and FILME_BIP, a film made for it"]
+    fn the_sound_is_heard_when_asked() {
+        use windows::Win32::Graphics::Dxgi::IDXGIFactory1;
+        use windows::Win32::Media::Audio::Endpoints::IAudioMeterInformation;
+        use windows::Win32::Media::Audio::{IAudioSessionControl2, IAudioSessionManager2, IMMDeviceEnumerator, MMDeviceEnumerator, eConsole, eRender};
+        use windows::Win32::System::Com::CLSCTX_ALL;
+        let path = std::path::PathBuf::from(std::env::var_os("FILME_BIP").unwrap());
+        // SAFETY: plain calls on objects made here.
+        let adapter_luid = unsafe {
+            let id = CreateDXGIFactory1::<IDXGIFactory1>().unwrap().EnumAdapters1(0).unwrap().GetDesc1().unwrap().AdapterLuid;
+            (u64::from(id.HighPart.cast_unsigned()) << 32) | u64::from(id.LowPart)
+        };
+        let meter = || unsafe {
+            // SAFETY: as above.
+            let all: IMMDeviceEnumerator = CoCreateInstance(&MMDeviceEnumerator, None, CLSCTX_ALL).ok()?;
+            // One session may be the system's own.
+            let list = all.GetDefaultAudioEndpoint(eRender, eConsole).ok()?.Activate::<IAudioSessionManager2>(CLSCTX_ALL, None).ok()?.GetSessionEnumerator().ok()?;
+            (0..list.GetCount().ok()?).filter_map(|i| list.GetSession(i).ok()).find(|s| s.cast::<IAudioSessionControl2>().and_then(|s| s.GetProcessId()).is_ok_and(|id| id == std::process::id()))?.cast::<IAudioMeterInformation>().ok()
+        };
+        let go = |ms: i32, volume: f64, from: f64, rate: f64| {
+            let (mut p, _) = Player::open(&OpenRequest { path: &path, adapter_luid, arke_pid: std::process::id(), max_width: 320, max_height: 180, changes: vec![] }).unwrap();
+            p.set_volume(volume);
+            p.set_sound_delay(ms);
+            p.set_rate(rate);
+            p.seek(from);
+            p.play();
+            let (mut m, mut heard, mut quiet) = (None, vec![], 0);
+            let began = Instant::now();
+            while p.position() < from + 4. && began.elapsed() < Duration::from_secs(9) {
+                m = m.or_else(meter);
+                p.tick();
+                for e in p.events() { assert!(!matches!(e, PlayerEvent::Error(_)), "{e:?}"); }
+                // SAFETY: as above.
+                let peak = m.as_ref().and_then(|m: &IAudioMeterInformation| unsafe { m.GetPeakValue() }.ok()).unwrap_or(0.);
+                if peak > 0.002 {
+                    if quiet > 20 {
+                        heard.push((p.position(), 0f32));
+                    }
+                    quiet = 0;
+                    if let Some(h) = heard.last_mut() {
+                        h.1 = h.1.max(peak);
+                    }
+                } else {
+                    quiet += 1;
+                }
+                std::thread::sleep(Duration::from_millis(5));
+            }
+            println!("delay {ms} volume {volume} from {from} rate {rate}: {heard:.3?}");
+            heard
+        };
+        let com = Mta::init().unwrap();
+        for (ms, volume, from, rate) in [(0, 1., 0., 1.), (0, 2., 0., 1.), (600, 1., 0., 1.), (-600, 1., 0., 1.), (-600, 3., 4., 1.), (600, 1., 4., 1.), (0, 2., 0., 2.)] {
+            let heard = go(ms, volume, from, rate);
+            let at = if from == 0. { 2. } else { 6. } + f64::from(ms) / 1000.;
+            assert!(heard.len() == 1 && (heard[0].0 - at).abs() < 0.15, "asked for {at}: {heard:?}");
+            assert!((f64::from(heard[0].1) / 0.01 / volume - 1.).abs() < 0.3, "loudness: {heard:?}");
+        }
+        drop(com);
     }
 }

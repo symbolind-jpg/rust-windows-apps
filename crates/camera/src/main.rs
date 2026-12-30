@@ -158,7 +158,7 @@ impl Finder {
 
     fn take(&mut self, cx: &mut Context<Self>) {
         let to = dir();
-        let (name, ext) = if self.films { ("Film", "mp4") } else { ("Poză", "jpg") };
+        let (name, ext) = if self.films { (t("Film"), "mp4") } else { (t("Poză"), "jpg") };
         let file = comun::disk::free(&to, &format!("{name} {}", comun::day::stamp(util::local_now())), ext);
         if std::fs::create_dir_all(&to).and_then(|()| std::fs::write(&file, [])).is_err() {
             return self.say(t("Nu pot scrie în folderul cu poze."), cx);

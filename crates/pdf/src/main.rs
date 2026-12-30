@@ -439,6 +439,7 @@ impl Pdfs {
     }
 
     fn key(&mut self, e: &KeyDownEvent, window: &mut Window, cx: &mut Context<Self>) {
+        self.over = Over::Nothing;
         let (key, m) = (e.keystroke.key.as_str(), e.keystroke.modifiers);
         let open = !self.sizes.is_empty();
         // These work from inside the boxes as well.
@@ -598,6 +599,8 @@ impl Pdfs {
     }
 
     fn wheel(&mut self, e: &ScrollEvent, _: &mut Window, cx: &mut Context<Self>) {
+        // What was under the mouse goes away with the page.
+        self.over = Over::Nothing;
         let by = e.delta.pixel_delta(px(33.));
         let (dx, dy) = (f32::from(by.x), f32::from(by.y));
         if e.modifiers.control {
