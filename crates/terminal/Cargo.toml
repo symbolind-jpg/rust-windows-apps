@@ -1,0 +1,23 @@
+[package]
+name = "forja"
+description = "Forja: the terminal"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+arke-ui.workspace = true
+comun = { path = "../common" }
+flume.workspace = true
+gpui.workspace = true
+gpui_platform.workspace = true
+smooth-platform.workspace = true
+unicode-width = "0.2"
+windows = { workspace = true, features = ["Win32_Foundation", "Win32_Security", "Win32_System_Console", "Win32_System_Pipes", "Win32_System_Threading", "Win32_Storage_FileSystem", "Win32_System_Registry"] }
+
+[features]
+proba = ["comun/proba"]
+
+[build-dependencies]
+embed-resource = "3"

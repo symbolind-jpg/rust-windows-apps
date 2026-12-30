@@ -1,0 +1,25 @@
+[package]
+name = "biletele"
+description = "Bilet: sticky notes"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+arke-ui.workspace = true
+comun = { path = "../common" }
+flume.workspace = true
+gpui.workspace = true
+gpui_platform.workspace = true
+smooth-platform.workspace = true
+windows.workspace = true
+notite = { path = "../notes" }
+raw-window-handle = "0.6"
+serde_json.workspace = true
+
+[features]
+proba = ["comun/proba"]
+
+[build-dependencies]
+embed-resource = "3"

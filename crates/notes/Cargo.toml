@@ -1,0 +1,24 @@
+[package]
+name = "notite"
+description = "Foita: notes and text files"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+arke-ui.workspace = true
+arke-core.workspace = true
+comun = { path = "../common" }
+gpui.workspace = true
+gpui_platform.workspace = true
+smooth-platform.workspace = true
+unicode-segmentation.workspace = true
+windows = { workspace = true, features = ["Win32_Foundation", "Win32_Globalization", "Win32_System_Registry", "Win32_System_Time"] }
+
+[features]
+# Reads keys and clicks from a file, for trying the program without the real keyboard.
+proba = ["comun/proba"]
+
+[build-dependencies]
+embed-resource = "3"

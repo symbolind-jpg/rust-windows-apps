@@ -1,0 +1,9 @@
+[package]
+name = "smooth-shapes"
+description = "Colours, palettes taken from a wallpaper, and rectangles"
+version = "0.5.0"
+edition = "2021"
+license = "MIT OR Apache-2.0"
+
+[dependencies]
+serde.workspace = true
